@@ -38,10 +38,6 @@ interface Limb {
 
 /** Couche un anneau (plan XY) à l'horizontale, ouvert vers -z. */
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
-const JACKET = 0x3c4560;
-const PANTS = 0x30364a;
-const ARMOR = 0x7a8498;
-const BOOTS = 0x23252f;
 
 /** Runner stylisé (blocs), membres articulés, armes visibles selon l'arme en main. */
 export class RunnerModel {
@@ -72,79 +68,126 @@ export class RunnerModel {
   private readonly tmpQ = new THREE.Quaternion();
 
   constructor(scene: THREE.Scene) {
-    // Légère émission : la silhouette reste lisible dans la nuit, de dos comme de loin
-    const std = (hex: number, metal: number, rough: number, emissive: number) =>
+    // Silhouette d'avatar en blocs : grosse veste jaune à bandes réfléchissantes,
+    // liserés vert néon, t-shirt noir, jean, baskets blanches, cheveux en pics.
+    // Légère émission partout : le personnage reste lisible dans la nuit.
+    const std = (hex: number, rough: number, emissive: number, metal = 0.1) =>
       new THREE.MeshStandardMaterial({ color: hex, metalness: metal, roughness: rough, emissive, emissiveIntensity: 1 });
-    const jacket = std(JACKET, 0.25, 0.6, 0x111a2c);
-    const pants = std(PANTS, 0.1, 0.75, 0x0a0f1c);
-    const armor = std(ARMOR, 0.6, 0.35, 0x141a26);
-    const boots = std(BOOTS, 0.3, 0.6, 0x06080e);
+    // Jaune vif presque auto-éclairé : il doit claquer sous la pluie, comme un gilet de chantier
+    const jacket = std(0xffd81f, 0.5, 0x9a7400);
+    const lining = std(0xc9a215, 0.6, 0x4a3600);
+    const shirt = std(0x121318, 0.8, 0x040406);
+    const denim = std(0x3b4c66, 0.85, 0x121c2c);
+    const denimLight = std(0x6a7c98, 0.8, 0x10161f);
+    const sneaker = std(0xe8ebf1, 0.5, 0x3a3e46);
+    const sole = std(0x2a2c34, 0.7, 0x050506);
+    const skin = std(0x8d5a3b, 0.7, 0x2e1a0e, 0);
+    const hair = std(0x1b130f, 0.55, 0x060403);
+    const metal = std(0x7a8498, 0.35, 0x141a26, 0.6);
     const glow = (hex: number, k = 2.6) => new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k * LIGHTING.neon), toneMapped: false });
     this.inkMats = [glow(0x00e5ff), glow(0xff2bd6)];
-    const visor = glow(0x00e5ff, 3.2);
-    const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D) => {
+    const reflect = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.86, 0.9, 0.97).multiplyScalar(1.25), toneMapped: false });
+    const trim = glow(0x7dff3a, 2.1);
+    const chain = glow(0xe8dcae, 1.2);
+    const dark = new THREE.MeshBasicMaterial({ color: 0x0a0a0c });
+    const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D, rx = 0, rz = 0) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       m.position.set(x, y, z);
-      m.castShadow = false;
+      m.rotation.set(rx, 0, rz);
       parent.add(m);
       return m;
     };
 
     this.root.add(this.body);
-    this.hips.position.y = 0.95;
+    this.body.scale.setScalar(0.92);
+    this.hips.position.y = 0.82;
     this.body.add(this.hips);
-    box(0.36, 0.18, 0.22, pants, 0, -0.02, 0, this.hips);
+    box(0.5, 0.16, 0.3, denim, 0, 0, 0, this.hips);
 
-    // Jambes : cuisse (pivot à la hanche) puis tibia (pivot au genou)
+    // Jambes en blocs : jean, revers clair, grosses baskets
     for (const side of [-1, 1]) {
       const upper = new THREE.Group();
-      upper.position.set(side * 0.11, -0.04, 0);
-      box(0.16, 0.46, 0.18, pants, 0, -0.23, 0, upper);
-      box(0.17, 0.1, 0.19, armor, 0, -0.44, -0.01, upper);
-      box(0.02, 0.34, 0.03, this.inkMats[side > 0 ? 0 : 1], side * 0.085, -0.22, 0, upper);
+      upper.position.set(side * 0.13, -0.04, 0);
+      box(0.24, 0.38, 0.27, denim, 0, -0.19, 0, upper);
       const lower = new THREE.Group();
-      lower.position.y = -0.46;
-      box(0.14, 0.44, 0.16, pants, 0, -0.22, 0, lower);
-      box(0.15, 0.2, 0.17, boots, 0, -0.36, 0, lower);
-      box(0.15, 0.08, 0.28, boots, 0, -0.46, -0.05, lower);
-      box(0.02, 0.05, 0.2, this.inkMats[side > 0 ? 0 : 1], side * 0.08, -0.43, -0.04, lower);
+      lower.position.y = -0.38;
+      box(0.23, 0.24, 0.26, denim, 0, -0.12, 0, lower);
+      box(0.26, 0.07, 0.29, denimLight, 0, -0.25, 0, lower);
+      box(0.27, 0.15, 0.4, sneaker, 0, -0.33, -0.05, lower);
+      box(0.28, 0.045, 0.41, sole, 0, -0.41, -0.05, lower);
+      box(0.012, 0.06, 0.2, sole, side * 0.137, -0.33, -0.04, lower);
       upper.add(lower);
       this.hips.add(upper);
       this.legs.push({ upper, lower });
     }
 
-    // Buste, veste, bande néon dorsale
+    // Buste : t-shirt noir sous une veste jaune ouverte, très large
     this.hips.add(this.torso);
-    box(0.44, 0.56, 0.25, jacket, 0, 0.32, 0, this.torso);
-    box(0.46, 0.16, 0.27, armor, 0, 0.5, 0, this.torso);
-    box(0.3, 0.3, 0.1, armor, 0, 0.36, 0.16, this.torso);
-    box(0.04, 0.36, 0.02, this.inkMats[0], -0.08, 0.32, 0.215, this.torso);
-    box(0.04, 0.36, 0.02, this.inkMats[1], 0.08, 0.32, 0.215, this.torso);
-    box(0.3, 0.03, 0.02, this.inkMats[1], 0, 0.14, -0.13, this.torso);
-    box(0.24, 0.1, 0.24, jacket, 0, 0.66, 0.02, this.torso);
+    box(0.46, 0.62, 0.28, shirt, 0, 0.34, 0, this.torso);
+    box(0.72, 0.7, 0.15, jacket, 0, 0.36, 0.13, this.torso);
+    for (const side of [-1, 1]) {
+      box(0.3, 0.7, 0.21, jacket, side * 0.21, 0.36, -0.06, this.torso);
+      box(0.02, 0.66, 0.2, lining, side * 0.065, 0.36, -0.07, this.torso);
+      // Bandes réfléchissantes, devant
+      box(0.31, 0.055, 0.012, reflect, side * 0.21, 0.5, -0.172, this.torso);
+      box(0.31, 0.055, 0.012, reflect, side * 0.21, 0.24, -0.172, this.torso);
+      // Haut col montant
+      box(0.11, 0.22, 0.3, jacket, side * 0.27, 0.78, -0.01, this.torso);
+    }
+    // Bandes réfléchissantes, dos et flancs
+    box(0.73, 0.055, 0.012, reflect, 0, 0.5, 0.207, this.torso);
+    box(0.73, 0.055, 0.012, reflect, 0, 0.24, 0.207, this.torso);
+    box(0.012, 0.055, 0.36, reflect, 0.362, 0.5, 0.02, this.torso);
+    box(0.012, 0.055, 0.36, reflect, -0.362, 0.5, 0.02, this.torso);
+    box(0.6, 0.22, 0.11, jacket, 0, 0.78, 0.14, this.torso);
+    box(0.62, 0.022, 0.12, trim, 0, 0.9, 0.14, this.torso);
+    // Ourlet vert néon et petite chaîne
+    box(0.74, 0.04, 0.38, trim, 0, 0.02, 0.03, this.torso);
+    box(0.15, 0.012, 0.01, chain, 0, 0.6, -0.146, this.torso);
+    box(0.03, 0.045, 0.01, chain, 0, 0.55, -0.147, this.torso);
 
-    // Tête : casque et visière lumineuse
+    // Tête en cube, visage simple et cheveux en pics
     this.head.position.y = 0.68;
     this.torso.add(this.head);
-    box(0.24, 0.27, 0.27, armor, 0, 0.15, 0, this.head);
-    box(0.25, 0.07, 0.04, visor, 0, 0.17, -0.14, this.head);
-    box(0.26, 0.06, 0.28, jacket, 0, 0.3, 0.01, this.head);
-    box(0.02, 0.12, 0.02, this.inkMats[1], 0.1, 0.38, 0.06, this.head);
+    box(0.14, 0.08, 0.14, skin, 0, 0.03, 0, this.head);
+    box(0.38, 0.38, 0.38, skin, 0, 0.25, 0, this.head);
+    for (const side of [-1, 1]) {
+      box(0.075, 0.05, 0.02, dark, side * 0.085, 0.27, -0.195, this.head);
+      box(0.1, 0.022, 0.02, hair, side * 0.09, 0.325, -0.196, this.head, 0, -side * 0.25);
+    }
+    box(0.08, 0.016, 0.02, dark, 0, 0.15, -0.195, this.head);
+    box(0.41, 0.1, 0.41, hair, 0, 0.45, 0.005, this.head);
+    box(0.41, 0.24, 0.09, hair, 0, 0.34, 0.165, this.head);
+    box(0.06, 0.2, 0.36, hair, 0.19, 0.37, 0.02, this.head);
+    box(0.06, 0.2, 0.36, hair, -0.19, 0.37, 0.02, this.head);
+    const spikes: [number, number, number, number, number][] = [
+      [0, 0.55, 0.05, -0.5, 0],
+      [-0.12, 0.54, 0.02, -0.3, 0.45],
+      [0.12, 0.54, 0.02, -0.3, -0.45],
+      [-0.06, 0.53, -0.12, 0.35, 0.25],
+      [0.07, 0.53, -0.12, 0.35, -0.2],
+      [0, 0.46, 0.2, -1.1, 0],
+      [-0.14, 0.45, 0.17, -0.9, 0.5],
+      [0.14, 0.45, 0.17, -0.9, -0.5],
+      [-0.2, 0.46, -0.04, 0, 0.9],
+      [0.2, 0.46, -0.04, 0, -0.9],
+    ];
+    for (const [x, y, z, rx, rz] of spikes) box(0.11, 0.22, 0.11, hair, x, y, z, this.head, rx, rz);
 
-    // Bras : épaule puis avant-bras (pivot au coude), main
+    // Bras : manches bouffantes jaunes, bande réfléchissante, poignet vert, main
     for (const side of [-1, 1]) {
       const upper = new THREE.Group();
-      upper.position.set(side * 0.29, 0.56, 0);
-      box(0.15, 0.13, 0.18, armor, 0, -0.02, 0, upper);
-      box(0.16, 0.025, 0.19, this.inkMats[side > 0 ? 0 : 1], 0, 0.055, 0, upper);
-      box(0.12, 0.32, 0.13, jacket, 0, -0.17, 0, upper);
+      upper.position.set(side * 0.44, 0.6, 0.01);
+      box(0.3, 0.14, 0.32, jacket, 0, 0.02, 0, upper);
+      box(0.27, 0.36, 0.3, jacket, 0, -0.13, 0, upper);
+      box(0.276, 0.05, 0.306, reflect, 0, -0.2, 0, upper);
       const lower = new THREE.Group();
-      lower.position.y = -0.33;
-      box(0.11, 0.3, 0.12, armor, 0, -0.15, 0, lower);
-      box(0.115, 0.025, 0.125, this.inkMats[side > 0 ? 0 : 1], 0, -0.27, 0, lower);
+      lower.position.y = -0.32;
+      box(0.25, 0.26, 0.28, jacket, 0, -0.1, 0, lower);
+      box(0.26, 0.04, 0.29, trim, 0, -0.235, 0, lower);
       const hand = new THREE.Object3D();
       hand.position.y = -0.33;
-      box(0.1, 0.1, 0.1, boots, 0, 0, 0, hand);
+      box(0.15, 0.15, 0.15, skin, 0, 0, 0, hand);
       lower.add(hand);
       upper.add(lower);
       this.torso.add(upper);
@@ -155,32 +198,32 @@ export class RunnerModel {
     // Armes visibles : lames sur les avant-bras, pistolet et monowire en main droite, poings gorille
     for (let i = 0; i < 2; i++) {
       const blade = new THREE.Group();
-      blade.position.set(0, -0.18, -0.07);
+      blade.position.set(0, -0.16, -0.16);
       blade.rotation.x = 0.25;
-      box(0.025, 0.8, 0.06, this.inkMats[i === 1 ? 0 : 1], 0, -0.4, 0, blade);
-      box(0.05, 0.12, 0.08, armor, 0, 0, 0, blade);
+      box(0.03, 0.85, 0.07, this.inkMats[i === 1 ? 0 : 1], 0, -0.42, 0, blade);
+      box(0.07, 0.14, 0.09, metal, 0, 0, 0, blade);
       this.arms[i].lower.add(blade);
       this.weaponParts.push({ obj: blade, weapon: 'blades' });
     }
     const pistol = new THREE.Group();
-    box(0.06, 0.26, 0.11, armor, 0, -0.12, -0.02, pistol);
-    box(0.065, 0.16, 0.02, this.inkMats[1], 0, -0.12, 0.04, pistol);
-    this.muzzle.position.set(0, -0.28, -0.02);
+    box(0.07, 0.28, 0.12, metal, 0, -0.13, -0.03, pistol);
+    box(0.075, 0.17, 0.02, this.inkMats[1], 0, -0.13, 0.035, pistol);
+    this.muzzle.position.set(0, -0.3, -0.03);
     pistol.add(this.muzzle);
     this.hands[1].add(pistol);
     this.weaponParts.push({ obj: pistol, weapon: 'pistol' });
     const wire = new THREE.Group();
-    const coil = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.018, 6, 16), this.inkMats[0]);
+    const coil = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.02, 6, 16), this.inkMats[0]);
     coil.rotation.y = Math.PI / 2;
     wire.add(coil);
-    box(0.012, 0.5, 0.012, this.inkMats[0], 0, -0.3, 0, wire);
+    box(0.014, 0.55, 0.014, this.inkMats[0], 0, -0.32, 0, wire);
     this.hands[1].add(wire);
     this.weaponParts.push({ obj: wire, weapon: 'monowire' });
     const fistGlow = glow(0xffa040, 2.2);
     for (const hand of this.hands) {
       const fist = new THREE.Group();
-      box(0.22, 0.22, 0.24, armor, 0, -0.04, 0, fist);
-      box(0.23, 0.04, 0.25, fistGlow, 0, 0.04, 0, fist);
+      box(0.28, 0.28, 0.3, metal, 0, -0.05, 0, fist);
+      box(0.29, 0.045, 0.31, fistGlow, 0, 0.05, 0, fist);
       hand.add(fist);
       this.weaponParts.push({ obj: fist, weapon: 'gorilla' });
     }
