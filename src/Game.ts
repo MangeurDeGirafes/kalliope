@@ -35,6 +35,7 @@ import { CHARGED, COMBAT, GRAPPLE, SANDEVISTAN, TOUCH } from './config';
 import { GrappleSystem } from './world/Grapple';
 import { buildAntenna } from './world/Landmarks';
 import { GhostRecorder, GhostRunner, decodeGhost } from './game/Ghost';
+import { ThirdPersonView } from './player/ThirdPerson';
 import type { GrappleTarget } from './world/Grapple';
 import type { Enemy } from './enemies/EnemyManager';
 
@@ -93,6 +94,7 @@ const LEGACY_BEST_TIME_KEY = 'neon-vertigo-best-time';
 const BEST_TIME_PREFIX = 'neon-vertigo-best-';
 const GHOST_PREFIX = 'neon-vertigo-ghost-';
 const GRAPPLE_FLAG = 'grapple';
+const VIEW_KEY = 'neon-vertigo-view';
 const LAST_LEVEL_KEY = 'neon-vertigo-level';
 const TUTORIAL_KEY = 'neon-vertigo-tutorial-seen';
 
@@ -150,6 +152,12 @@ export class Game {
   private readonly ghostRec = new GhostRecorder();
   private readonly ghost: GhostRunner;
   private runClock = 0;
+  /** Vue à la troisième personne (préférence sauvegardée). */
+  private thirdPerson = false;
+  private readonly tpView: ThirdPersonView;
+  private aimDist = 30;
+  private readonly aimPoint = new THREE.Vector3();
+  private readonly tpMuzzle = new THREE.Vector3();
   private grappleTarget: GrappleTarget | null = null;
   private grappleEnemy: Enemy | null = null;
   private grappleCooldown = 0;
@@ -181,6 +189,7 @@ export class Game {
     this.enemies = new EnemyManager(this.engine.scene, physics, this.particles, this.audio);
     this.grapple = new GrappleSystem(this.engine.scene);
     this.ghost = new GhostRunner(this.engine.scene);
+    this.tpView = new ThirdPersonView(this.engine.scene, physics);
     this.weapons = new WeaponManager(this.engine, physics, this.enemies, this.particles, this.audio, this.player);
     this.hud = new HUD(document.body, STATS.dashMax, STATS.maxHealth, IS_TOUCH);
     this.shop = new Shop(document.body);
@@ -211,6 +220,7 @@ export class Game {
     });
     this.applyLoadout();
     this.audio.setMusicEnabled(this.readValue(MUSIC_KEY) !== '0');
+    this.thirdPerson = this.readValue(VIEW_KEY) === 'tp';
     this.loadLevel(this.readLastLevel());
 
     this.wireEvents();
@@ -276,6 +286,10 @@ export class Game {
     this.hud.onMusicClick = () => {
       this.audio.init();
       this.toggleMusic();
+    };
+    this.hud.onViewClick = () => {
+      this.audio.init();
+      this.toggleView();
     };
     this.hud.onSiblingClick = () => this.toggleSibling();
     this.journal.onToggleSibling = () => this.toggleSibling();
@@ -509,7 +523,77 @@ export class Game {
     this.audio.setMusicEnabled(on);
     this.writeValue(MUSIC_KEY, on ? '1' : '0');
     this.hud.flashMessage(on ? '♪ MUSIQUE ACTIVÉE' : '♪ MUSIQUE COUPÉE', '#9fd8ff', 1000);
-    if (this.state === 'paused') this.hud.showPause(on);
+    if (this.state === 'paused') this.hud.showPause(on, this.thirdPerson);
+  }
+
+  /** Bascule vue première / troisième personne (touche V ou bouton de la pause). */
+  private toggleView(): void {
+    this.thirdPerson = !this.thirdPerson;
+    this.writeValue(VIEW_KEY, this.thirdPerson ? 'tp' : 'fp');
+    this.audio.playUiBlip();
+    this.hud.flashMessage(this.thirdPerson ? '◐ VUE À LA 3E PERSONNE' : '◐ VUE À LA 1RE PERSONNE', '#9fd8ff', 1000);
+    if (this.state === 'paused') this.hud.showPause(this.audio.musicEnabled, this.thirdPerson);
+  }
+
+  /**
+   * Rendu de l'image. En vue à la troisième personne, la caméra recule derrière
+   * l'épaule le temps du rendu (le jeu continue de viser depuis les yeux) et le
+   * modèle du runner remplace les bras à la première personne.
+   */
+  private renderFrame(dt: number): void {
+    const tp = this.thirdPerson && this.state !== 'menu';
+    const cam = this.engine.camera;
+    this.engine.setWeaponLayerVisible(!tp);
+    if (tp) {
+      this.updateRunnerModel(dt);
+      this.updateAimPoint(dt);
+      this.tpView.apply(cam, this.aimPoint, dt);
+      this.tpView.model.setVisible(this.tpView.cameraDistance > 0.9);
+      this.weapons.thirdPersonMuzzle = this.tpView.model.muzzleWorld(this.tpMuzzle);
+    } else {
+      this.tpView.model.setVisible(false);
+      this.weapons.thirdPersonMuzzle = null;
+    }
+    this.updateGrappleMarker();
+    this.engine.render(dt);
+    if (tp) this.tpView.restore(cam);
+  }
+
+  private updateRunnerModel(dt: number): void {
+    const p = this.player;
+    this.tpView.model.update(dt, {
+      feet: this.tmp.set(p.position.x, p.feetY, p.position.z),
+      yaw: p.yaw,
+      pitch: p.pitch,
+      speed: p.horizontalSpeed,
+      vy: p.velocity.y,
+      grounded: p.grounded,
+      crouched: p.crouched,
+      sliding: p.sliding,
+      wallRunning: p.wallRunning,
+      wallSide: p.wallRunSide,
+      dashing: p.dashing || p.isChargeDashing,
+      grappling: p.isGrappling,
+      grapplePoint: p.grapplePoint,
+      alive: p.alive,
+      weapon: this.weapons.current,
+      action: this.weapons.lastAction,
+    });
+  }
+
+  /** Point visé depuis les yeux (décor ou ennemi), lissé : la caméra de dos le vise. */
+  private updateAimPoint(dt: number): void {
+    const cam = this.engine.camera;
+    cam.getWorldPosition(this.eye);
+    cam.getWorldDirection(this.aimDir);
+    const wall = this.physics.raycast(this.eye, this.aimDir, 120);
+    let d = wall ? wall.distance : 120;
+    const foe = this.enemies.raycast(this.eye, this.aimDir, d, 0);
+    if (foe) d = foe.distance;
+    const target = THREE.MathUtils.clamp(d, 6, 120);
+    this.aimDist += (target - this.aimDist) * (1 - Math.exp(-10 * dt));
+    if (!Number.isFinite(this.aimDist)) this.aimDist = target;
+    this.aimPoint.copy(this.eye).addScaledVector(this.aimDir, this.aimDist);
   }
 
   // ---------------------------------------------------------------------------
@@ -576,6 +660,7 @@ export class Game {
 
   private update(realDt: number): void {
     if (this.input.wasPressed('music')) this.toggleMusic();
+    if (this.input.wasPressed('view') && this.state !== 'menu') this.toggleView();
     if (this.input.wasPressed('restart') && this.state !== 'menu') {
       this.audio.init();
       if (!this.touch && !this.input.isPointerLocked) this.input.requestPointerLock();
@@ -590,7 +675,7 @@ export class Game {
       this.input.consumeMouseDelta();
       this.plaza?.update(realDt, this.player.position);
       this.level.update(realDt, this.engine.camera.position);
-      this.engine.render(realDt);
+      this.renderFrame(0);
       return;
     }
 
@@ -711,7 +796,7 @@ export class Game {
       speed: speedFx,
       kill: this.killFlash * this.killFlash,
     });
-    this.engine.render(realDt);
+    this.renderFrame(realDt);
   }
 
   /**
@@ -775,20 +860,31 @@ export class Game {
 
     // Câble : de la main gauche (bas gauche de l'écran) au point d'accroche
     if (p.isGrappling) {
-      cam.updateMatrixWorld();
-      const m = cam.matrixWorld.elements;
-      this.hand
-        .copy(this.eye)
-        .addScaledVector(this.tmp.set(m[0], m[1], m[2]), -0.28)
-        .addScaledVector(this.tmp.set(m[4], m[5], m[6]), -0.24)
-        .addScaledVector(this.aimDir, 0.5);
+      if (this.thirdPerson) {
+        this.tpView.model.leftHand(this.hand);
+      } else {
+        cam.updateMatrixWorld();
+        const m = cam.matrixWorld.elements;
+        this.hand
+          .copy(this.eye)
+          .addScaledVector(this.tmp.set(m[0], m[1], m[2]), -0.28)
+          .addScaledVector(this.tmp.set(m[4], m[5], m[6]), -0.24)
+          .addScaledVector(this.aimDir, 0.5);
+      }
       this.grapple.update(dt, null, this.hand, p.grapplePoint);
     } else {
       this.grapple.update(dt, this.grappleTarget, null, null);
     }
 
+    this.touch?.setGrapple(this.grappleTarget ? (this.grappleTarget.enemy ? 'enemy' : 'anchor') : 'none', this.grappleReady);
+  }
+
+  /** Repère du grappin projeté avec la caméra de rendu (yeux ou vue de dos). */
+  private updateGrappleMarker(): void {
+    const cam = this.engine.camera;
     const t = this.grappleTarget;
     if (t) {
+      cam.updateMatrixWorld();
       this.screen.copy(t.point).project(cam);
       if (this.screen.z < 1) {
         this.hud.setGrappleTarget(((this.screen.x + 1) / 2) * window.innerWidth, ((1 - this.screen.y) / 2) * window.innerHeight, t.enemy !== null, this.grappleReady, this.grappleCharges);
@@ -798,7 +894,6 @@ export class Game {
     } else {
       this.hud.setGrappleTarget(null);
     }
-    this.touch?.setGrapple(t ? (t.enemy ? 'enemy' : 'anchor') : 'none', this.grappleReady);
   }
 
   /** Un lancer est possible : il reste une charge et la recharge est terminée. */
@@ -846,7 +941,7 @@ export class Game {
     this.particles.update(realDt);
     this.level.update(realDt, this.engine.camera.position);
     this.engine.setEffects({ sandevistan: 0, damage: 0, death: 0, speed: 0 });
-    this.engine.render(realDt);
+    this.renderFrame(realDt);
   }
 
   // ---------------------------------------------------------------------------
@@ -899,7 +994,7 @@ export class Game {
     this.audio.stopLoops();
     this.input.releaseVirtual();
     this.touch?.setVisible(false);
-    this.hud.showPause(this.audio.musicEnabled);
+    this.hud.showPause(this.audio.musicEnabled, this.thirdPerson);
   }
 
   private resume(): void {
@@ -1235,6 +1330,7 @@ export class Game {
   private applyInk(): void {
     const [right, left] = this.progress.inkColors();
     this.weapons.setInk(right, left);
+    this.tpView.model.setInk(right, left);
   }
 
   // ---------------------------------------------------------------------------

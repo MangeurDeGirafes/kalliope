@@ -119,6 +119,7 @@ export class HUD {
   onSiblingClick: (() => void) | null = null;
   /** Coupe / remet la musique. */
   onMusicClick: (() => void) | null = null;
+  onViewClick: (() => void) | null = null;
 
   private readonly root: HTMLDivElement;
   private readonly levelLabel: HTMLDivElement;
@@ -281,6 +282,11 @@ export class HUD {
       if (target?.closest('[data-act="journal"]')) {
         e.stopPropagation();
         this.onJournalClick?.();
+        return;
+      }
+      if (target?.closest('[data-act="view"]')) {
+        e.stopPropagation();
+        this.onViewClick?.();
         return;
       }
       if (target?.closest('[data-act="music"]')) {
@@ -572,7 +578,7 @@ export class HUD {
       : `<div class="quick-keys">
           <span><kbd>ZQSD</kbd> courir</span><span><kbd>ESPACE</kbd> saut</span><span><kbd>C</kbd> glisse</span>
           <span><kbd>SHIFT</kbd> dash</span><span><kbd>CLIC G</kbd> attaque · maintenir : chargée</span>
-          <span><kbd>CLIC D</kbd> sandevistan</span><span><kbd>F</kbd> grappin</span><span><kbd>R</kbd> recommencer</span>
+          <span><kbd>CLIC D</kbd> sandevistan</span><span><kbd>F</kbd> grappin</span><span><kbd>V</kbd> vue</span><span><kbd>R</kbd> recommencer</span>
         </div>`;
     const cards = levels
       .map((l, i) => {
@@ -618,7 +624,7 @@ export class HUD {
       </div>`;
   }
 
-  showPause(musicOn = true): void {
+  showPause(musicOn = true, thirdPerson = false): void {
     this.overlayShownAt = performance.now();
     this.overlay.className = 'overlay show pause';
     this.overlay.innerHTML = `
@@ -629,9 +635,10 @@ export class HUD {
           <button class="overlay-btn" data-act="restart" type="button">↻ RECOMMENCER</button>
           <button class="overlay-btn" data-act="journal" type="button">▤ JOURNAL</button>
           <button class="overlay-btn" data-act="music" type="button">♪ MUSIQUE : ${musicOn ? 'OUI' : 'NON'}</button>
+          <button class="overlay-btn" data-act="view" type="button">◐ VUE : ${thirdPerson ? '3E PERSONNE' : '1RE PERSONNE'}</button>
           <button class="overlay-btn" data-act="menu" type="button">☰ NIVEAUX</button>
         </div>
-        ${this.touch ? '' : '<div class="sub">R : recommencer · M : musique</div>'}
+        ${this.touch ? '' : '<div class="sub">R : recommencer · M : musique · V : vue</div>'}
       </div>`;
   }
 

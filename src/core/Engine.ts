@@ -110,6 +110,7 @@ export class Engine {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene: THREE.Scene;
   readonly weaponScene: THREE.Scene;
+  private readonly weaponPass: RenderPass;
   readonly camera: THREE.PerspectiveCamera;
   readonly composer: EffectComposer;
   readonly bloomPass: UnrealBloomPass;
@@ -178,6 +179,7 @@ export class Engine {
     weaponPass.clear = false;
     weaponPass.clearDepth = true;
     this.composer.addPass(weaponPass);
+    this.weaponPass = weaponPass;
 
     this.bloomPass = new UnrealBloomPass(
       size,
@@ -206,6 +208,11 @@ export class Engine {
   /** Hauteur du viewport en pixels physiques (utile pour la taille des particules). */
   get viewportHeight(): number {
     return this.renderer.domElement.height;
+  }
+
+  /** Bras et armes à la première personne (masqués en vue à la troisième personne). */
+  setWeaponLayerVisible(visible: boolean): void {
+    this.weaponPass.enabled = visible;
   }
 
   setEffects(fx: ScreenEffects): void {

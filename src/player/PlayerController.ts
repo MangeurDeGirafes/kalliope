@@ -145,6 +145,11 @@ export class PlayerController {
     return this.position.y - (this.halfHeight + PLAYER.radius);
   }
 
+  /** Côté du mur pendant un wall-run (-1 / 1), 0 sinon. */
+  get wallRunSide(): number {
+    return this.wallRunning ? this.wallSide : 0;
+  }
+
   /** Vrai pendant la traction du grappin. */
   get isGrappling(): boolean {
     return this.grappleTimer > 0;

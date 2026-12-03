@@ -24,7 +24,8 @@ export type Action =
   | 'cycleWeapon'
   | 'restart'
   | 'interact'
-  | 'grapple';
+  | 'grapple'
+  | 'view';
 
 const BINDINGS: Record<Action, readonly string[]> = {
   forward: ['KeyW', 'KeyZ', 'ArrowUp'],
@@ -44,6 +45,8 @@ const BINDINGS: Record<Action, readonly string[]> = {
   restart: ['KeyR'],
   interact: ['KeyE'],
   grapple: ['KeyF', 'KeyG'],
+  /** Vue première / troisième personne. */
+  view: ['KeyV'],
 };
 
 export const MouseButton = {

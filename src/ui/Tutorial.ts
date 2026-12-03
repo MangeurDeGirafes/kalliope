@@ -35,7 +35,7 @@ function gamePages(touch: boolean): Page[] {
   return [
     page(
       'BIENVENUE, RUNNER',
-      'NEON VERTIGO est un jeu de parkour et de combat à la première personne, sur les toits d\'une ville cyberpunk sous la pluie. Vitesse, précision et sang-froid.',
+      'NEON VERTIGO est un jeu de parkour et de combat sur les toits d\'une ville cyberpunk sous la pluie. Vitesse, précision et sang-froid. Joue à la première personne ou vois ton runner de dos : touche V, ou le bouton VUE dans la pause.',
       [],
       sceneIntro,
     ),

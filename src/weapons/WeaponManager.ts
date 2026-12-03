@@ -17,6 +17,8 @@ import { STATS } from '../progress/Progress';
 import { vibrate } from '../core/Device';
 
 export type WeaponId = 'blades' | 'pistol' | 'monowire' | 'gorilla';
+/** Action d'arme récente, pour l'animation du personnage vu de dos. */
+export type WeaponAction = 'none' | 'slash' | 'shot' | 'whip' | 'spin' | 'punch' | 'slam';
 
 /** Ordre des armes (touches 1 à 4 et molette). */
 export const WEAPON_ORDER: readonly WeaponId[] = ['blades', 'pistol', 'monowire', 'gorilla'];
@@ -83,6 +85,10 @@ export class WeaponManager {
   onShot: ((origin: THREE.Vector3, dir: THREE.Vector3, distance: number) => void) | null = null;
   /** Armes disponibles (monowire et bras gorille s'achètent à l'armurerie de la Plaza). */
   readonly unlocked = new Set<WeaponId>(['blades', 'pistol']);
+  /** Dernière action d'arme (animée par le modèle de la vue à la troisième personne). */
+  readonly lastAction: { kind: WeaponAction; age: number; arm: number } = { kind: 'none', age: 99, arm: 0 };
+  /** Vue à la troisième personne : point de départ des tirs (main du personnage). */
+  thirdPersonMuzzle: THREE.Vector3 | null = null;
   /** Bonus SURCHARGE : charges trois fois plus rapides, aucune recharge. */
   surge = false;
 
@@ -354,6 +360,7 @@ export class WeaponManager {
   }
 
   update(dt: number, realDt: number, input: InputManager, controlsEnabled: boolean): void {
+    this.lastAction.age += dt;
     this.time += dt;
     this.slashCooldown = Math.max(0, this.slashCooldown - dt);
     this.fireCooldown = Math.max(0, this.fireCooldown - dt);
@@ -609,8 +616,15 @@ export class WeaponManager {
   }
 
   /** Lance l'animation de coup (bras alterné, traînée, son). */
+  private markAction(kind: WeaponAction, arm = 0): void {
+    this.lastAction.kind = kind;
+    this.lastAction.age = 0;
+    this.lastAction.arm = arm;
+  }
+
   private beginSlashAnimation(): void {
     this.slashArm = 1 - this.slashArm;
+    this.markAction('slash', this.slashArm);
     this.slashTime = 0;
     this.lastSlashT = 0;
     this.slashCooldown = BLADES.cooldown;
@@ -780,7 +794,8 @@ export class WeaponManager {
     }
     this.onShot?.(origin, dir, enemyHit ? enemyHit.distance : maxDist);
 
-    const muzzleWorld = this.muzzle.getWorldPosition(this.tmp2);
+    const muzzleWorld = this.thirdPersonMuzzle ? this.tmp2.copy(this.thirdPersonMuzzle) : this.muzzle.getWorldPosition(this.tmp2);
+    this.markAction('shot');
     const shot = this.shots.find((s) => s.life <= 0) ?? this.shots[0];
     shot.from.copy(muzzleWorld);
     shot.to.copy(end);
@@ -998,6 +1013,7 @@ export class WeaponManager {
   /** Double balayage : le fil tourne deux fois autour du joueur, chaque passage touche toute la zone. */
   private startSpin(): void {
     this.spinTime = 0;
+    this.markAction('spin');
     this.spinHits[0] = false;
     this.spinHits[1] = false;
     this.whipTime = -1;
@@ -1057,6 +1073,7 @@ export class WeaponManager {
   /** Coup de fouet : armement au-dessus de l'épaule, claquement vers l'avant, retour. */
   private startWhip(): void {
     this.whipTime = 0;
+    this.markAction('whip');
     this.whipHit = false;
     this.wireCooldown = MONOWIRE.interval;
     // Le fil s'arrête sur un mur s'il en rencontre un
@@ -1276,6 +1293,7 @@ export class WeaponManager {
   private startPunch(): void {
     this.punchTime = 0;
     this.punchArm = 1 - this.punchArm;
+    this.markAction('punch', this.punchArm);
     this.punchHit = false;
     this.punchCooldown = GORILLA.cooldown;
     this.player.pushForward(GORILLA.pushForward);
@@ -1284,6 +1302,7 @@ export class WeaponManager {
 
   private startSlam(): void {
     this.gorillaCooldown = STATS.gorillaCooldown;
+    this.markAction('slam');
     this.audio.playChargedStrike();
     vibrate(40);
     if (this.player.grounded) {
