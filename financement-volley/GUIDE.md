@@ -32,7 +32,11 @@ cette équipe, avec des numéros de billet attribués automatiquement.
 4. En haut, choisir la fonction **setup** → **Exécuter** → autoriser
    (*Paramètres avancés → Accéder au projet → Autoriser* ; c'est votre propre script).
    Les onglets **Équipes**, **Athlètes**, **Ventes** et **Config** apparaissent dans la feuille.
-5. Onglet **Config** : **changer le code administrateur** (par défaut `club2027`).
+5. Pour tester tout de suite (créé automatiquement par **setup**) :
+   - **Code universel `club2027`** : ouvre le tableau de bord ET le formulaire (on choisit l'équipe dans le formulaire).
+   - **Équipe test** : mot de passe parents `test`, code gérant `gerant-test`, athlète « Athlète test ».
+   Une fois les tests finis, effacer les lignes « Équipe test » dans les onglets Équipes, Athlètes et Ventes.
+6. Onglet **Config** : **changer le code administrateur** `club2027` avant de partager le site.
 
 ## 2. Mettre en ligne
 

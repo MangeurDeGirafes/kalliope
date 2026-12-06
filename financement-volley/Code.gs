@@ -78,7 +78,13 @@ function ensureSetup_() {
   else if (String(a.getRange(1, 1).getValue()) !== 'Équipe') { a.insertColumnBefore(1); entetes_(a, H_ATHLETES); }
 
   var q = ss.getSheetByName('Équipes');
-  if (!q) { q = ss.insertSheet('Équipes'); entetes_(q, H_EQUIPES); }
+  if (!q) {
+    q = ss.insertSheet('Équipes'); entetes_(q, H_EQUIPES);
+    q.getRange('B:C').setNumberFormat('@');
+    // Équipe d'essai pour tester tout de suite (à effacer ensuite dans la feuille)
+    q.appendRow(['Équipe test', 'test', 'gerant-test']);
+    if (a.getLastRow() < 2) a.appendRow(['Équipe test', 'Athlète test', 100]);
+  }
 
   var c = ss.getSheetByName('Config');
   if (!c) {
@@ -90,6 +96,11 @@ function ensureSetup_() {
     ]);
     c.getRange(1, 1, 1, 2).setFontWeight('bold');
     c.setColumnWidth(1, 220);
+  } else {
+    // Feuille créée par la première version : ajouter les paramètres manquants
+    var cles = c.getRange(1, 1, Math.max(c.getLastRow(), 1), 1).getValues().map(function (r) { return String(r[0]).trim(); });
+    if (cles.indexOf('Code administrateur') < 0) c.appendRow(['Code administrateur', 'club2027']);
+    if (cles.indexOf('Objectif par défaut ($)') < 0) c.appendRow(['Objectif par défaut ($)', 100]);
   }
   // Les colonnes de mots de passe et téléphones restent du texte
   q.getRange('B:C').setNumberFormat('@');
@@ -175,14 +186,32 @@ function equipePermise_(a, equipe) {
 
 /* ---------- API formulaire de vente ---------- */
 
+function estAdmin_(mdp) {
+  var admin = config_().admin;
+  return !!admin && String(mdp || '').trim() === admin;
+}
+
 function ouvrirEquipe(mdp) {
+  if (estAdmin_(mdp)) {
+    // Code administrateur = mot de passe universel : on choisit l'équipe dans le formulaire
+    var tous = athletes_('');
+    return { admin: true, equipes: equipes_().map(function (q) {
+      return { nom: q.nom, athletes: tous.filter(function (a) { return a.equipe === q.nom; }).map(function (a) { return a.nom; }) };
+    }) };
+  }
   var q = equipeParMdp_(mdp);
   return { equipe: q.nom, athletes: athletes_(q.nom).map(function (a) { return a.nom; }) };
 }
 
 function enregistrerVente(mdp, d) {
-  var q = equipeParMdp_(mdp);
   d = d || {};
+  var q;
+  if (estAdmin_(mdp)) {
+    q = equipes_().filter(function (e) { return e.nom === String(d.equipe || ''); })[0];
+    if (!q) throw new Error('Choisissez une équipe.');
+  } else {
+    q = equipeParMdp_(mdp);
+  }
   var athlete = String(d.athlete || '').trim();
   var acheteur = String(d.acheteur || '').trim().slice(0, 80);
   var tel = String(d.tel || '').trim().slice(0, 25);

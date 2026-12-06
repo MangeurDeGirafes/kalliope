@@ -85,6 +85,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
 
     <form id="f" class="hidden" novalidate>
       <div class="team"><span>Équipe <b id="teamName"></b></span><button type="button" id="logout">Changer d’équipe</button></div>
+      <div id="eqWrap" class="hidden"><label for="eqSel">Équipe <span class="hint">(mode administrateur)</span></label>
+      <select id="eqSel"></select></div>
       <label for="athlete">Athlète qui vend</label>
       <select id="athlete" required></select>
       <div id="athleteLocked" class="locked hidden"><span id="athleteName"></span><button type="button" id="change">Changer</button></div>
@@ -188,7 +190,16 @@ const ls = {
   get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
   set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} }
 };
-let mdp = '';
+let mdp = '', admin = null;
+function remplir(athletes) {
+  const sel = $('athlete'); sel.textContent = '';
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = athletes.length ? '— Choisir —' : '— Aucun athlète dans cette équipe —'; sel.appendChild(o0);
+  athletes.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+  const remembered = ls.get('athlete');
+  const nom = athletes.includes(preset) ? preset : (athletes.includes(remembered) ? remembered : '');
+  if (nom) lockAthlete(nom); else $('change').click();
+}
+$('eqSel').addEventListener('change', () => { ls.set('equipe', $('eqSel').value); remplir(admin.find(q => q.nom === $('eqSel').value).athletes); });
 const gs = () => (typeof google !== 'undefined' && google.script && google.script.run) ? google.script.run : null;
 
 function showGate(msg) {
@@ -204,15 +215,24 @@ function ouvrir(pw, auto) {
   run.withSuccessHandler(info => {
     mdp = pw;
     if ($('remember').checked || auto) ls.set('mdp', pw);
-    $('teamName').textContent = info.equipe;
-    const sel = $('athlete'); sel.textContent = '';
-    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '— Choisir —'; sel.appendChild(o0);
-    info.athletes.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
     $('gate').classList.add('hidden');
-    if (!info.athletes.length) { $('loading').textContent = 'Votre gérant·e n’a pas encore ajouté les athlètes de l’équipe ' + info.equipe + '.'; $('loading').classList.remove('hidden'); return; }
-    const remembered = ls.get('athlete');
-    const nom = info.athletes.includes(preset) ? preset : (info.athletes.includes(remembered) ? remembered : '');
-    if (nom) lockAthlete(nom); else $('change').click();
+    if (info.admin) {
+      admin = info.equipes;
+      if (!admin.length) { $('loading').textContent = 'Aucune équipe : créez-en une dans le tableau de bord (onglet « Équipes du club »).'; $('loading').classList.remove('hidden'); return; }
+      const es = $('eqSel'); es.textContent = '';
+      admin.forEach(q => { const o = document.createElement('option'); o.value = q.nom; o.textContent = q.nom + ' (' + q.athletes.length + (q.athletes.length > 1 ? ' athlètes)' : ' athlète)'); es.appendChild(o); });
+      const last = ls.get('equipe');
+      if (admin.some(q => q.nom === last)) es.value = last;
+      $('eqWrap').classList.remove('hidden');
+      $('teamName').textContent = 'toutes (administrateur)';
+      remplir(admin.find(q => q.nom === es.value).athletes);
+    } else {
+      admin = null;
+      $('eqWrap').classList.add('hidden');
+      $('teamName').textContent = info.equipe;
+      if (!info.athletes.length) { $('loading').textContent = 'Votre gérant·e n’a pas encore ajouté les athlètes de l’équipe ' + info.equipe + '.'; $('loading').classList.remove('hidden'); return; }
+      remplir(info.athletes);
+    }
     $('f').classList.remove('hidden');
     setNb(5);
   }).withFailureHandler(e => { if (auto) ls.set('mdp', ''); showGate(e.message); }).ouvrirEquipe(pw);
@@ -224,7 +244,7 @@ $('gate').addEventListener('submit', ev => {
   if (!pw) return showGate('Entrez le mot de passe.');
   ouvrir(pw, false);
 });
-$('logout').onclick = () => { ls.set('mdp', ''); ls.set('athlete', ''); mdp = ''; $('mdp').value = ''; showGate(''); $('mdp').focus(); };
+$('logout').onclick = () => { ls.set('mdp', ''); ls.set('athlete', ''); ls.set('equipe', ''); mdp = ''; $('mdp').value = ''; showGate(''); $('mdp').focus(); };
 if (ls.get('mdp')) { $('gate').classList.add('hidden'); $('loading').classList.remove('hidden'); ouvrir(ls.get('mdp'), true); }
 else if (!gs()) showGate('Cette page doit être ouverte avec le lien de l’application Google (…/exec), pas comme fichier sur l’ordinateur.');
 
@@ -233,7 +253,7 @@ $('f').addEventListener('submit', ev => {
   $('msg').textContent = '';
   const d = {
     athlete: $('athlete').value, acheteur: $('acheteur').value.trim(), tel: $('tel').value,
-    nb: Number($('nb').value), paiement: document.querySelector('input[name=pay]:checked').value, note: $('note').value.trim()
+    equipe: admin ? $('eqSel').value : '', nb: Number($('nb').value), paiement: document.querySelector('input[name=pay]:checked').value, note: $('note').value.trim()
   };
   if (!d.athlete) return fail({ message: 'Choisissez l’athlète qui vend.' });
   if (d.acheteur.length < 2) return fail({ message: 'Entrez le nom de l’acheteur.' });
@@ -245,7 +265,7 @@ $('f').addEventListener('submit', ev => {
     dernier = r;
     $('nums').textContent = r.nb === 1 ? 'n° ' + r.debut : 'n° ' + r.debut + ' à ' + r.fin;
     const dl = $('recap'); dl.textContent = '';
-    [['Acheteur', r.acheteur], ['Billets', r.nb], ['Montant', fmt(r.montant)], ['Paiement', r.paiement], ['Athlète', r.athlete]]
+    [['Équipe', r.equipe], ['Acheteur', r.acheteur], ['Billets', r.nb], ['Montant', fmt(r.montant)], ['Paiement', r.paiement], ['Athlète', r.athlete]]
       .forEach(([k, v]) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; dl.append(dt, dd); });
     $('f').classList.add('hidden'); $('done').classList.remove('hidden');
     $('go').disabled = false; $('go').textContent = 'Enregistrer la vente';
