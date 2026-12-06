@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Billets – Paniers de Pâques</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--teal:#3e6475;--teal-d:#2b4855;--sun:#f5c84b;--bg:#f4f6f5;--card:#fff;--ink:#16252c;--mute:#5b6f78;--line:#d6dee1;--ok:#2f7d4f;--err:#b3261e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif}
+header{background:var(--teal);color:#fff;padding:28px max(5vw,18px) 64px;position:relative;overflow:hidden}
+header .club{font-weight:600;opacity:.85;font-size:15px}
+h1{font:700 clamp(32px,7vw,48px)/1.02 "Barlow Condensed",sans-serif;margin:6px 0 8px;text-wrap:balance}
+header p{margin:0;max-width:34em;opacity:.92}
+header svg{position:absolute;right:-30px;bottom:-40px;width:220px;opacity:.16}
+main{max-width:560px;margin:-40px auto 40px;padding:0 14px;position:relative}
+.card{background:var(--card);border-radius:16px;box-shadow:0 8px 30px rgba(22,37,44,.12);padding:24px clamp(16px,4vw,30px)}
+label{display:block;font-weight:600;margin:18px 0 6px}
+label:first-child{margin-top:0}
+.hint{font-weight:400;color:var(--mute);font-size:14px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);min-height:48px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid var(--sun);outline-offset:1px;border-color:var(--teal)}
+.locked{padding:12px 14px;border-radius:10px;background:#e8f0f2;font-weight:600;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.locked button{background:none;border:0;color:var(--teal);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;min-height:auto;padding:0}
+.qty{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
+.qty button{width:52px;height:52px;border-radius:50%;border:1.5px solid var(--line);background:#fff;font-size:26px;line-height:1;cursor:pointer;color:var(--teal)}
+.qty input{text-align:center;font:700 28px "Barlow Condensed",sans-serif;height:52px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:15px;cursor:pointer;min-height:40px}
+.chips button.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.total{margin-top:16px;display:flex;justify-content:space-between;align-items:baseline;background:#fff8e1;border-radius:12px;padding:12px 16px}
+.total b{font:700 38px "Barlow Condensed",sans-serif;white-space:nowrap}
+.total span{color:var(--mute);font-size:14px}
+.pay{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pay label{margin:0;border:1.5px solid var(--line);border-radius:10px;padding:12px;cursor:pointer;font-weight:500;display:flex;gap:10px;align-items:flex-start}
+.pay input{width:20px;min-height:20px;height:20px;margin:2px 0 0;accent-color:var(--teal);flex:none}
+.pay label:has(input:checked){border-color:var(--teal);background:#eef4f6}
+.consent{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:14px;color:var(--mute);margin-top:18px}
+.consent input{width:20px;height:20px;min-height:20px;flex:none;margin-top:2px;accent-color:var(--teal)}
+.go{margin-top:22px;width:100%;min-height:56px;border:0;border-radius:12px;background:var(--teal);color:#fff;font:700 22px "Barlow Condensed",sans-serif;letter-spacing:.02em;cursor:pointer}
+.go:hover{background:var(--teal-d)}.go:disabled{opacity:.6;cursor:wait}
+.msg{margin-top:14px;color:var(--err);font-weight:600;min-height:1.5em}
+.ticket{border:2px dashed var(--teal);border-radius:14px;padding:22px;text-align:center;position:relative;background:linear-gradient(#fff,#f6fafb)}
+.ticket h2{font:700 30px/1.1 "Barlow Condensed",sans-serif;margin:0 0 4px;color:var(--ok)}
+.ticket .nums{font:700 clamp(34px,9vw,52px)/1.05 "Barlow Condensed",sans-serif;color:var(--teal);margin:14px 0 6px;white-space:nowrap}
+.ticket dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;text-align:left;margin:16px auto 0;max-width:340px}
+.ticket dt{color:var(--mute)}.ticket dd{margin:0;font-weight:600}
+.ghost{margin-top:12px;width:100%;min-height:48px;border:1.5px solid var(--teal);border-radius:12px;background:#fff;color:var(--teal);font:600 17px Barlow,sans-serif;cursor:pointer}
+.facts{margin:22px 4px 0;color:var(--mute);font-size:14px}
+.facts b{color:var(--ink)}
+.hidden{display:none!important}
+.loading{text-align:center;color:var(--mute);padding:30px 0}
+@media(max-width:420px){.pay{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){.ticket{animation:pop .45s ease-out}@keyframes pop{from{transform:scale(.94);opacity:0}}}
+</style>
+</head>
+<body data-athlete="<?= athlete ?>">
+<header>
+  <div class="club" id="club">Club Volleyball de la Capitale</div>
+  <h1>Tirage des paniers de Pâques 2027</h1>
+  <p>Plus besoin de billets papier : inscrivez chaque vente ici, elle va directement à la gérance de l’équipe.</p>
+  <svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="4"><circle cx="50" cy="50" r="44"/><path d="M50 6c-14 16-14 72 0 88M8 40c22 8 62 8 84 0M14 72c20-14 52-14 72 0"/></g></svg>
+</header>
+
+<main>
+  <div class="card">
+    <div id="loading" class="loading">Chargement…</div>
+
+    <form id="f" class="hidden" novalidate>
+      <label for="athlete">Athlète qui vend</label>
+      <select id="athlete" required></select>
+      <div id="athleteLocked" class="locked hidden"><span id="athleteName"></span><button type="button" id="change">Changer</button></div>
+
+      <label for="acheteur">Nom de l’acheteur</label>
+      <input id="acheteur" autocomplete="name" required placeholder="Prénom et nom">
+
+      <label for="tel">Téléphone de l’acheteur <span class="hint">— pour le joindre s’il gagne</span></label>
+      <input id="tel" type="tel" inputmode="tel" autocomplete="tel" required placeholder="418 555-1234">
+
+      <label for="nb">Nombre de billets</label>
+      <div class="qty">
+        <button type="button" id="moins" aria-label="Un billet de moins">−</button>
+        <input id="nb" type="number" inputmode="numeric" min="1" max="100" value="5">
+        <button type="button" id="plus" aria-label="Un billet de plus">+</button>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="total"><span id="detail">5 billets</span><b id="prix">20 $</b></div>
+
+      <label>Paiement</label>
+      <div class="pay">
+        <label><input type="radio" name="pay" value="Comptant" checked><span>Comptant<br><span class="hint">remis à la gérante</span></span></label>
+        <label><input type="radio" name="pay" value="Virement"><span>Virement Interac<br><span class="hint">envoyé à la gérante</span></span></label>
+      </div>
+
+      <label for="note">Note <span class="hint">(facultatif)</span></label>
+      <input id="note" maxlength="200" placeholder="ex. : payé le 12 janvier">
+
+      <label class="consent"><input type="checkbox" id="ok"> L’acheteur accepte que son nom et son numéro servent uniquement au tirage du 4 avril 2027.</label>
+
+      <button class="go" id="go">Enregistrer la vente</button>
+      <div class="msg" id="msg" role="alert"></div>
+    </form>
+
+    <div id="done" class="hidden">
+      <div class="ticket">
+        <h2>Vente enregistrée</h2>
+        <div>Numéros de billet de l’acheteur</div>
+        <div class="nums" id="nums"></div>
+        <dl id="recap"></dl>
+      </div>
+      <button class="go" id="again">Enregistrer une autre vente</button>
+      <button class="ghost" id="copy">Copier le reçu pour l’acheteur</button>
+    </div>
+  </div>
+
+  <div class="facts">
+    <p><b>1 billet : 5 $ · 5 billets : 20 $.</b> Le premier 100 $ de chaque athlète va au club, le reste revient à l’athlète.</p>
+    <p>Argent à remettre à la gérante au plus tard le <b>15 mars 2027</b>. Tirage en direct le <b>dimanche 4 avril 2027</b>.</p>
+  </div>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('fr-CA') + ' $';
+const prix = n => Math.floor(n / 5) * 20 + (n % 5) * 5;
+let preset = document.body.dataset.athlete || '';
+let dernier = null;
+
+function setNb(n) {
+  n = Math.max(1, Math.min(100, Math.floor(Number(n) || 1)));
+  $('nb').value = n;
+  const p = prix(n);
+  $('prix').textContent = fmt(p);
+  const lots = Math.floor(n / 5), reste = n % 5;
+  $('detail').textContent = n + (n > 1 ? ' billets' : ' billet') +
+    (lots && reste ? ' (' + lots + '×20 $ + ' + reste + '×5 $)' : '') +
+    (reste === 4 ? ' — 1 de plus = même prix par lot !' : '');
+  document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', Number(b.dataset.n) === n));
+}
+
+[1, 5, 10, 20].forEach(n => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.dataset.n = n;
+  b.textContent = n + (n > 1 ? ' billets · ' : ' billet · ') + fmt(prix(n));
+  b.onclick = () => setNb(n);
+  $('chips').appendChild(b);
+});
+$('moins').onclick = () => setNb(Number($('nb').value) - 1);
+$('plus').onclick = () => setNb(Number($('nb').value) + 1);
+$('nb').addEventListener('input', () => { if ($('nb').value !== '') setNb($('nb').value); });
+$('nb').addEventListener('blur', () => setNb($('nb').value));
+
+$('tel').addEventListener('blur', () => {
+  const d = $('tel').value.replace(/\D/g, '');
+  if (d.length === 10) $('tel').value = d.slice(0, 3) + ' ' + d.slice(3, 6) + '-' + d.slice(6);
+});
+
+function lockAthlete(nom) {
+  $('athlete').value = nom;
+  $('athleteName').textContent = nom;
+  $('athlete').classList.add('hidden');
+  $('athleteLocked').classList.remove('hidden');
+}
+$('change').onclick = () => { $('athlete').classList.remove('hidden'); $('athleteLocked').classList.add('hidden'); $('athlete').focus(); };
+
+function fail(e) { $('msg').textContent = (e && e.message) || String(e); $('go').disabled = false; $('go').textContent = 'Enregistrer la vente'; }
+
+google.script.run.withSuccessHandler(info => {
+  if (info.equipe) $('club').textContent = 'Club Volleyball de la Capitale · ' + info.equipe;
+  const sel = $('athlete');
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '— Choisir —'; sel.appendChild(o0);
+  info.athletes.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+  if (!info.athletes.length) { $('loading').textContent = 'La gérante n’a pas encore ajouté les athlètes de l’équipe.'; return; }
+  const remembered = (() => { try { return localStorage.getItem('athlete') || ''; } catch (e) { return ''; } })();
+  const nom = info.athletes.includes(preset) ? preset : (info.athletes.includes(remembered) ? remembered : '');
+  if (nom) lockAthlete(nom);
+  $('loading').classList.add('hidden');
+  $('f').classList.remove('hidden');
+  setNb(5);
+}).withFailureHandler(e => { $('loading').textContent = 'Impossible de charger : ' + e.message; }).getInfoPublique();
+
+$('f').addEventListener('submit', ev => {
+  ev.preventDefault();
+  $('msg').textContent = '';
+  const d = {
+    athlete: $('athlete').value, acheteur: $('acheteur').value.trim(), tel: $('tel').value,
+    nb: Number($('nb').value), paiement: document.querySelector('input[name=pay]:checked').value, note: $('note').value.trim()
+  };
+  if (!d.athlete) return fail({ message: 'Choisissez l’athlète qui vend.' });
+  if (d.acheteur.length < 2) return fail({ message: 'Entrez le nom de l’acheteur.' });
+  if (d.tel.replace(/\D/g, '').length < 10) return fail({ message: 'Entrez un numéro de téléphone à 10 chiffres.' });
+  if (!$('ok').checked) return fail({ message: 'Cochez la case de consentement de l’acheteur.' });
+  $('go').disabled = true; $('go').textContent = 'Envoi…';
+  google.script.run.withSuccessHandler(r => {
+    try { localStorage.setItem('athlete', r.athlete); } catch (e) {}
+    dernier = r;
+    $('nums').textContent = r.nb === 1 ? 'n° ' + r.debut : 'n° ' + r.debut + ' à ' + r.fin;
+    const dl = $('recap'); dl.textContent = '';
+    [['Acheteur', r.acheteur], ['Billets', r.nb], ['Montant', fmt(r.montant)], ['Paiement', r.paiement], ['Athlète', r.athlete]]
+      .forEach(([k, v]) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; dl.append(dt, dd); });
+    $('f').classList.add('hidden'); $('done').classList.remove('hidden');
+    $('go').disabled = false; $('go').textContent = 'Enregistrer la vente';
+    window.scrollTo(0, 0);
+  }).withFailureHandler(fail).enregistrerVente(d);
+});
+
+$('again').onclick = () => {
+  ['acheteur', 'tel', 'note'].forEach(id => $(id).value = '');
+  $('ok').checked = false; setNb(5);
+  $('done').classList.add('hidden'); $('f').classList.remove('hidden'); $('acheteur').focus();
+};
+$('copy').onclick = () => {
+  if (!dernier) return;
+  const r = dernier;
+  const txt = 'Merci ' + r.acheteur + ' ! Vos billets pour le tirage des paniers de Pâques du Club Volleyball de la Capitale : ' +
+    (r.nb === 1 ? 'n° ' + r.debut : 'n° ' + r.debut + ' à ' + r.fin) + ' (' + r.nb + ' billet' + (r.nb > 1 ? 's' : '') + ', ' + fmt(r.montant) +
+    '). Tirage en direct le dimanche 4 avril 2027. Bonne chance !';
+  navigator.clipboard.writeText(txt).then(() => { $('copy').textContent = 'Copié ✓ — collez-le dans un texto'; },
+    () => { $('copy').textContent = 'Copie impossible sur cet appareil'; });
+};
+}
+</script>
+</body>
+</html>

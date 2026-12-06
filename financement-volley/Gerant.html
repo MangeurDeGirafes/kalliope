@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gérance – Paniers de Pâques</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--teal:#3e6475;--teal-d:#2b4855;--sun:#f5c84b;--bg:#f4f6f5;--card:#fff;--ink:#16252c;--mute:#5b6f78;--line:#d6dee1;--ok:#2f7d4f;--warn:#a5600b;--err:#b3261e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--teal);color:#fff;padding:20px max(4vw,16px) 0}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;max-width:1180px;margin:0 auto}
+h1{font:700 clamp(28px,5vw,40px)/1.05 "Barlow Condensed",sans-serif;margin:0}
+.sub{opacity:.85;font-size:15px}
+header a{color:#fff}
+nav{display:flex;gap:4px;max-width:1180px;margin:16px auto 0;overflow-x:auto}
+nav button{background:none;border:0;color:#fff;opacity:.75;font:600 17px Barlow,sans-serif;padding:12px 16px;border-radius:10px 10px 0 0;cursor:pointer;white-space:nowrap;min-height:44px}
+nav button.on{background:var(--bg);color:var(--ink);opacity:1}
+main{max-width:1180px;margin:0 auto;padding:22px max(4vw,16px) 50px}
+.card{background:var(--card);border-radius:14px;box-shadow:0 4px 18px rgba(22,37,44,.08);padding:20px}
+h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--card);border-radius:14px;padding:16px 18px;box-shadow:0 4px 18px rgba(22,37,44,.08)}
+.kpi span{color:var(--mute);font-size:14px;display:block}
+.kpi b{font:700 clamp(30px,4vw,40px)/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.kpi.main{background:var(--teal);color:#fff}.kpi.main span{color:#d6e6ec}
+.kpi small{display:block;color:var(--mute);font-size:13px}.kpi.main small{color:#d6e6ec}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;color:var(--mute);font-weight:600;font-size:13px;padding:8px 10px;border-bottom:1.5px solid var(--line)}
+td{padding:10px;border-bottom:1px solid #e9eef0;vertical-align:middle}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{height:10px;background:#e4ebee;border-radius:6px;overflow:hidden;min-width:90px}
+.bar i{display:block;height:100%;background:var(--teal);border-radius:6px}
+.bar i.full{background:var(--ok)}
+.pct{font-size:13px;color:var(--mute)}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;border:0;cursor:pointer;font-family:inherit;min-height:32px}
+.pill.yes{background:#dff1e6;color:var(--ok)}.pill.no{background:#fdeccc;color:var(--warn)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+input,select{font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);min-height:44px}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--sun);outline-offset:1px}
+.btn{border:0;border-radius:10px;background:var(--teal);color:#fff;font:600 16px Barlow,sans-serif;padding:10px 18px;cursor:pointer;min-height:44px}
+.btn.alt{background:#fff;color:var(--teal);border:1.5px solid var(--teal)}
+.icon{background:none;border:0;color:var(--err);cursor:pointer;font:inherit;font-size:14px;min-height:36px;padding:4px 8px;text-decoration:underline}
+.scroll{overflow-x:auto}
+.muted{color:var(--mute)}
+.login{max-width:400px;margin:60px auto}
+.login .btn{width:100%;margin-top:12px}
+.err{color:var(--err);font-weight:600;min-height:1.5em;margin-top:8px}
+.hidden{display:none!important}
+.draw{text-align:center;padding:30px 16px}
+.draw .big{font:700 clamp(64px,16vw,120px)/1 "Barlow Condensed",sans-serif;color:var(--teal);font-variant-numeric:tabular-nums;margin:10px 0}
+.winner{font-size:20px;min-height:3em;margin-bottom:18px}
+.winner b{font:700 32px "Barlow Condensed",sans-serif;display:block}
+.grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px}
+.link{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.note{font-size:14px;color:var(--mute);margin-top:12px}
+@media(max-width:800px){.grid2{grid-template-columns:1fr}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body data-url="<?= url ?>">
+<header>
+  <div class="top">
+    <div><div class="sub" id="equipe">Club Volleyball de la Capitale</div><h1>Paniers de Pâques 2027 · Gérance</h1></div>
+    <div class="sub" id="maj"></div>
+  </div>
+  <nav id="nav" class="hidden">
+    <button data-v="resume" class="on">Résumé</button>
+    <button data-v="ventes">Ventes</button>
+    <button data-v="tirage">Tirage</button>
+    <button data-v="equipe-v">Équipe et liens</button>
+  </nav>
+</header>
+
+<main>
+  <form class="card login" id="login">
+    <h2>Accès gérant·e</h2>
+    <label for="code">Code gérant</label>
+    <input id="code" type="password" autocomplete="current-password" style="width:100%">
+    <button class="btn">Entrer</button>
+    <div class="err" id="loginErr"></div>
+  </form>
+
+  <section id="resume" class="v hidden">
+    <div class="kpis" id="kpis"></div>
+    <div class="card">
+      <h2>Par athlète</h2>
+      <div class="scroll"><table class="stack" id="tabAth"></table></div>
+      <p class="note">Le premier montant jusqu’à l’objectif (100 $ par défaut) va au club ; tout ce qui dépasse revient à l’athlète.</p>
+    </div>
+  </section>
+
+  <section id="ventes" class="v hidden">
+    <div class="card">
+      <div class="tools">
+        <input id="q" type="search" placeholder="Rechercher un nom, un numéro…" style="flex:1 1 220px">
+        <select id="fAth"></select>
+        <select id="fRecu"><option value="">Tous les paiements</option><option value="non">Argent à recevoir</option><option value="oui">Argent reçu</option></select>
+        <button class="btn alt" id="refresh" type="button">Actualiser</button>
+      </div>
+      <div class="scroll"><table class="stack" id="tabVentes"></table></div>
+      <p class="note">Touchez l’étiquette de paiement pour la passer de « À recevoir » à « Reçu ». Toutes les ventes sont aussi dans la <a id="sheetLink" href="#">feuille Google</a>.</p>
+    </div>
+  </section>
+
+  <section id="tirage" class="v hidden">
+    <div class="grid2">
+      <div class="card draw">
+        <div class="muted" id="drawInfo"></div>
+        <div class="big" id="drawNum">—</div>
+        <div class="winner" id="winner"></div>
+        <button class="btn" id="drawBtn" style="font-size:20px;padding:14px 30px">Tirer un billet</button>
+      </div>
+      <div class="card">
+        <h2>Gagnant·es</h2>
+        <div class="scroll"><table class="stack" id="tabWin"></table></div>
+        <button class="icon" id="resetWin" type="button">Effacer la liste des gagnant·es</button>
+        <p class="note">Chaque billet vendu a une chance égale. Un billet déjà tiré ne peut pas sortir de nouveau.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="equipe-v" class="v hidden">
+    <div class="grid2">
+      <div class="card">
+        <h2>Liens personnels à envoyer</h2>
+        <p class="muted" style="margin-top:0">Chaque athlète (ou parent) reçoit son lien : son nom est déjà choisi dans le formulaire.</p>
+        <div class="scroll"><table class="stack" id="tabLinks"></table></div>
+      </div>
+      <form class="card" id="addForm">
+        <h2>Ajouter un·e athlète</h2>
+        <label for="newNom">Nom</label>
+        <input id="newNom" style="width:100%" required>
+        <label for="newObj">Objectif ($)</label>
+        <input id="newObj" type="number" value="100" min="0" style="width:100%">
+        <button class="btn" style="margin-top:12px;width:100%">Ajouter</button>
+        <div class="err" id="addErr"></div>
+        <p class="note">Lien général (sans nom pré-choisi) :<br><span class="link" id="genLink"></span></p>
+      </form>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const BASE = document.body.dataset.url;
+const fmt = n => n.toLocaleString('fr-CA') + ' $';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = {
+  get(k) { try { return JSON.parse(sessionStorage.getItem(k) || localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v, s) { try { (s ? sessionStorage : localStorage).setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+let code = store.get('code') || '';
+let D = null;
+let gagnants = store.get('gagnants') || [];
+
+const api = (fn, ...args) => new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko)[fn](code, ...args));
+
+function show(v) {
+  document.querySelectorAll('.v').forEach(s => s.classList.toggle('hidden', s.id !== v));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+
+async function load() {
+  D = await api('getTableau');
+  if (D.equipe) $('equipe').textContent = 'Club Volleyball de la Capitale · ' + D.equipe;
+  $('sheetLink').href = D.feuille;
+  $('maj').textContent = 'Mis à jour à ' + new Date().toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' });
+  render();
+}
+
+function stats() {
+  const by = {};
+  D.athletes.forEach(a => by[a.nom] = { nom: a.nom, objectif: a.objectif, nb: 0, total: 0, recu: 0, ventes: 0 });
+  D.ventes.forEach(v => {
+    const s = by[v.athlete] || (by[v.athlete] = { nom: v.athlete, objectif: 100, nb: 0, total: 0, recu: 0, ventes: 0 });
+    s.nb += v.nb; s.total += v.montant; s.ventes++; if (v.recu) s.recu += v.montant;
+  });
+  return Object.values(by).map(s => ({ ...s, club: Math.min(s.total, s.objectif), ath: Math.max(0, s.total - s.objectif) }));
+}
+
+function render() {
+  const S = stats();
+  const tot = S.reduce((a, s) => a + s.total, 0), recu = S.reduce((a, s) => a + s.recu, 0);
+  const nb = S.reduce((a, s) => a + s.nb, 0), club = S.reduce((a, s) => a + s.club, 0), ath = S.reduce((a, s) => a + s.ath, 0);
+  const atteint = S.filter(s => s.total >= s.objectif).length;
+  $('kpis').innerHTML = [
+    ['main', 'Total vendu', fmt(tot), nb + ' billets · ' + D.ventes.length + ' ventes'],
+    ['', 'Argent reçu', fmt(recu), fmt(tot - recu) + ' à recevoir'],
+    ['', 'Part du club', fmt(club), atteint + ' / ' + S.length + ' athlètes ont atteint l’objectif'],
+    ['', 'Part des athlètes', fmt(ath), 'au-delà des objectifs']
+  ].map(([c, l, v, s]) => `<div class="kpi ${c}"><span>${l}</span><b>${v}</b><small>${esc(s)}</small></div>`).join('');
+
+  $('tabAth').innerHTML = '<thead><tr><th>Athlète</th><th class="num">Billets</th><th class="num">Vendu</th><th>Objectif</th><th class="num">Part club</th><th class="num">Part athlète</th><th class="num">Reçu</th></tr></thead><tbody>' +
+    S.sort((a, b) => b.total - a.total).map(s => {
+      const p = s.objectif ? Math.min(100, Math.round(s.total / s.objectif * 100)) : 100;
+      return `<tr><td><b>${esc(s.nom)}</b></td><td class="num">${s.nb}</td><td class="num">${fmt(s.total)}</td>
+      <td><div class="bar"><i class="${p >= 100 ? 'full' : ''}" style="width:${p}%"></i></div><span class="pct">${p} % de ${fmt(s.objectif)}</span></td>
+      <td class="num">${fmt(s.club)}</td><td class="num">${fmt(s.ath)}</td><td class="num">${fmt(s.recu)}</td></tr>`;
+    }).join('') + (S.length ? '' : '<tr><td colspan="7" class="muted">Ajoutez vos athlètes dans l’onglet « Équipe et liens ».</td></tr>') + '</tbody>';
+
+  const cur = $('fAth').value;
+  $('fAth').innerHTML = '<option value="">Tous les athlètes</option>' + S.map(s => `<option>${esc(s.nom)}</option>`).join('');
+  $('fAth').value = cur;
+  renderVentes();
+  renderTirage();
+  renderLinks();
+}
+
+function renderVentes() {
+  const q = $('q').value.trim().toLowerCase(), fa = $('fAth').value, fr = $('fRecu').value;
+  const L = D.ventes.filter(v => (!fa || v.athlete === fa) && (!fr || (fr === 'oui') === v.recu) &&
+    (!q || [v.acheteur, v.tel, v.athlete, v.note, v.debut, v.fin].join(' ').toLowerCase().includes(q))).reverse();
+  $('tabVentes').innerHTML = '<thead><tr><th>Date</th><th>Athlète</th><th>Acheteur</th><th>Téléphone</th><th class="num">Billets</th><th>N°</th><th class="num">Montant</th><th>Mode</th><th>Paiement</th><th></th></tr></thead><tbody>' +
+    (L.length ? L.map(v => `<tr><td>${esc(v.date)}</td><td>${esc(v.athlete)}</td><td><b>${esc(v.acheteur)}</b>${v.note ? '<br><span class="pct">' + esc(v.note) + '</span>' : ''}</td>
+      <td style="white-space:nowrap">${esc(v.tel)}</td><td class="num">${v.nb}</td><td style="white-space:nowrap">${v.debut === v.fin ? v.debut : v.debut + '–' + v.fin}</td>
+      <td class="num">${fmt(v.montant)}</td><td>${esc(v.paiement)}</td>
+      <td><button class="pill ${v.recu ? 'yes' : 'no'}" data-recu="${esc(v.id)}">${v.recu ? 'Reçu ✓' : 'À recevoir'}</button></td>
+      <td><button class="icon" data-del="${esc(v.id)}">Supprimer</button></td></tr>`).join('')
+      : '<tr><td colspan="10" class="muted">Aucune vente pour l’instant.</td></tr>') + '</tbody>';
+}
+['q', 'fAth', 'fRecu'].forEach(id => $(id).addEventListener('input', renderVentes));
+$('refresh').onclick = () => load().catch(err);
+
+$('tabVentes').addEventListener('click', async e => {
+  const r = e.target.closest('[data-recu]'), d = e.target.closest('[data-del]');
+  if (r) {
+    const v = D.ventes.find(x => x.id === r.dataset.recu); v.recu = !v.recu; render();
+    api('marquerRecu', v.id, v.recu).catch(x => { v.recu = !v.recu; render(); err(x); });
+  } else if (d) {
+    if (d.dataset.sure !== '1') { d.dataset.sure = '1'; d.textContent = 'Confirmer ?'; setTimeout(() => { d.dataset.sure = ''; d.textContent = 'Supprimer'; }, 4000); return; }
+    d.textContent = '…';
+    api('supprimerVente', d.dataset.del).then(load).catch(err);
+  }
+});
+
+function billets() {
+  const t = [];
+  D.ventes.forEach(v => { for (let n = v.debut; n <= v.fin; n++) t.push({ n, v }); });
+  const pris = new Set(gagnants.map(g => g.n));
+  return t.filter(x => !pris.has(x.n));
+}
+function renderTirage() {
+  const b = billets();
+  $('drawInfo').textContent = b.length + ' billet' + (b.length > 1 ? 's' : '') + ' dans le tirage';
+  $('drawBtn').disabled = !b.length;
+  $('tabWin').innerHTML = '<thead><tr><th>Panier</th><th>Billet</th><th>Gagnant·e</th><th>Téléphone</th><th>Athlète</th></tr></thead><tbody>' +
+    (gagnants.length ? gagnants.map((g, i) => `<tr><td>${i + 1}</td><td>${g.n}</td><td><b>${esc(g.acheteur)}</b></td><td style="white-space:nowrap">${esc(g.tel)}</td><td>${esc(g.athlete)}</td></tr>`).join('')
+      : '<tr><td colspan="5" class="muted">Aucun billet tiré.</td></tr>') + '</tbody>';
+}
+$('drawBtn').onclick = () => {
+  const b = billets(); if (!b.length) return;
+  const r = new Uint32Array(1); crypto.getRandomValues(r);
+  const pick = b[r[0] % b.length];
+  $('drawBtn').disabled = true; $('winner').textContent = '';
+  const fin = () => {
+    $('drawNum').textContent = pick.n;
+    $('winner').innerHTML = `<b>${esc(pick.v.acheteur)}</b>${esc(pick.v.tel)} · vendu par ${esc(pick.v.athlete)}`;
+    gagnants.push({ n: pick.n, acheteur: pick.v.acheteur, tel: pick.v.tel, athlete: pick.v.athlete });
+    store.set('gagnants', gagnants); renderTirage();
+  };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return fin();
+  let k = 0; const t = setInterval(() => { $('drawNum').textContent = b[Math.floor(Math.random() * b.length)].n; if (++k > 24) { clearInterval(t); fin(); } }, 70);
+};
+$('resetWin').onclick = e => {
+  if (e.target.dataset.sure !== '1') { e.target.dataset.sure = '1'; e.target.textContent = 'Cliquer de nouveau pour confirmer'; return; }
+  e.target.dataset.sure = ''; e.target.textContent = 'Effacer la liste des gagnant·es';
+  gagnants = []; store.set('gagnants', gagnants); $('drawNum').textContent = '—'; $('winner').textContent = ''; renderTirage();
+};
+
+function renderLinks() {
+  $('genLink').textContent = BASE;
+  $('tabLinks').innerHTML = '<thead><tr><th>Athlète</th><th>Lien</th><th></th></tr></thead><tbody>' +
+    (D.athletes.length ? D.athletes.map(a => {
+      const u = BASE + '?athlete=' + encodeURIComponent(a.nom);
+      return `<tr><td><b>${esc(a.nom)}</b></td><td class="link">${esc(u)}</td><td style="white-space:nowrap"><button class="btn alt" data-copy="${esc(u)}" type="button">Copier</button> <button class="icon" data-rm="${esc(a.nom)}" type="button">Retirer</button></td></tr>`;
+    }).join('') : '<tr><td colspan="3" class="muted">Aucun·e athlète. Ajoutez-les avec le formulaire.</td></tr>') + '</tbody>';
+}
+$('tabLinks').addEventListener('click', e => {
+  const c = e.target.closest('[data-copy]'), r = e.target.closest('[data-rm]');
+  if (c) navigator.clipboard.writeText(c.dataset.copy).then(() => c.textContent = 'Copié ✓', () => c.textContent = 'Copie impossible');
+  if (r) {
+    if (r.dataset.sure !== '1') { r.dataset.sure = '1'; r.textContent = 'Confirmer ?'; return; }
+    api('retirerAthlete', r.dataset.rm).then(load).catch(err);
+  }
+});
+$('addForm').addEventListener('submit', e => {
+  e.preventDefault(); $('addErr').textContent = '';
+  api('ajouterAthlete', $('newNom').value, Number($('newObj').value)).then(() => { $('newNom').value = ''; $('newNom').focus(); return load(); })
+    .catch(x => $('addErr').textContent = x.message);
+});
+
+function err(x) { alertBox(x.message || String(x)); }
+function alertBox(m) { $('maj').textContent = '⚠ ' + m; }
+
+async function enter() {
+  $('loginErr').textContent = '';
+  try {
+    await load();
+    store.set('code', code, true);
+    $('login').classList.add('hidden'); $('nav').classList.remove('hidden'); show('resume');
+    setInterval(() => load().catch(() => {}), 60000);
+  } catch (x) { $('loginErr').textContent = x.message; }
+}
+$('login').addEventListener('submit', e => { e.preventDefault(); code = $('code').value.trim(); enter(); });
+if (code) enter();
+}
+</script>
+</body>
+</html>
