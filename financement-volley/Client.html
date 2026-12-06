@@ -52,6 +52,10 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
 .facts{margin:22px 4px 0;color:var(--mute);font-size:14px}
 .facts b{color:var(--ink)}
 .hidden{display:none!important}
+.gh{font:700 28px/1.1 "Barlow Condensed",sans-serif;margin:0 0 6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.team{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#e8f0f2;border-radius:10px;padding:10px 14px;margin-bottom:18px}
+.team button{background:none;border:0;color:var(--teal);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;padding:0}
 .loading{text-align:center;color:var(--mute);padding:30px 0}
 @media(max-width:420px){.pay{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:no-preference){.ticket{animation:pop .45s ease-out}@keyframes pop{from{transform:scale(.94);opacity:0}}}
@@ -67,9 +71,20 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
 
 <main>
   <div class="card">
-    <div id="loading" class="loading">Chargement…</div>
+    <div id="loading" class="loading hidden">Chargement…</div>
+
+    <form id="gate" novalidate>
+      <h2 class="gh">Mot de passe de l’équipe</h2>
+      <p class="hint" style="margin:0 0 14px">Votre gérant·e vous l’a donné. Il sert à mettre les ventes au nom de votre équipe.</p>
+      <label for="mdp" class="sr">Mot de passe</label>
+      <input id="mdp" type="password" autocomplete="current-password" required>
+      <label class="consent" style="margin-top:12px"><input type="checkbox" id="remember" checked> Se souvenir de moi sur cet appareil</label>
+      <button class="go" id="gateGo">Continuer</button>
+      <div class="msg" id="gateMsg" role="alert"></div>
+    </form>
 
     <form id="f" class="hidden" novalidate>
+      <div class="team"><span>Équipe <b id="teamName"></b></span><button type="button" id="logout">Changer d’équipe</button></div>
       <label for="athlete">Athlète qui vend</label>
       <select id="athlete" required></select>
       <div id="athleteLocked" class="locked hidden"><span id="athleteName"></span><button type="button" id="change">Changer</button></div>
@@ -165,23 +180,53 @@ function lockAthlete(nom) {
   $('athlete').classList.add('hidden');
   $('athleteLocked').classList.remove('hidden');
 }
-$('change').onclick = () => { $('athlete').classList.remove('hidden'); $('athleteLocked').classList.add('hidden'); $('athlete').focus(); };
+$('change').onclick = () => { $('athlete').classList.remove('hidden'); $('athleteLocked').classList.add('hidden'); };
 
 function fail(e) { $('msg').textContent = (e && e.message) || String(e); $('go').disabled = false; $('go').textContent = 'Enregistrer la vente'; }
 
-google.script.run.withSuccessHandler(info => {
-  if (info.equipe) $('club').textContent = 'Club Volleyball de la Capitale · ' + info.equipe;
-  const sel = $('athlete');
-  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '— Choisir —'; sel.appendChild(o0);
-  info.athletes.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
-  if (!info.athletes.length) { $('loading').textContent = 'La gérante n’a pas encore ajouté les athlètes de l’équipe.'; return; }
-  const remembered = (() => { try { return localStorage.getItem('athlete') || ''; } catch (e) { return ''; } })();
-  const nom = info.athletes.includes(preset) ? preset : (info.athletes.includes(remembered) ? remembered : '');
-  if (nom) lockAthlete(nom);
-  $('loading').classList.add('hidden');
-  $('f').classList.remove('hidden');
-  setNb(5);
-}).withFailureHandler(e => { $('loading').textContent = 'Impossible de charger : ' + e.message; }).getInfoPublique();
+const ls = {
+  get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+  set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} }
+};
+let mdp = '';
+const gs = () => (typeof google !== 'undefined' && google.script && google.script.run) ? google.script.run : null;
+
+function showGate(msg) {
+  $('f').classList.add('hidden'); $('done').classList.add('hidden'); $('loading').classList.add('hidden');
+  $('gate').classList.remove('hidden'); $('gateMsg').textContent = msg || '';
+  $('gateGo').disabled = false; $('gateGo').textContent = 'Continuer';
+}
+
+function ouvrir(pw, auto) {
+  const run = gs();
+  if (!run) return showGate('Cette page doit être ouverte avec le lien de l’application Google (…/exec), pas comme fichier sur l’ordinateur.');
+  $('gateGo').disabled = true; $('gateGo').textContent = 'Vérification…';
+  run.withSuccessHandler(info => {
+    mdp = pw;
+    if ($('remember').checked || auto) ls.set('mdp', pw);
+    $('teamName').textContent = info.equipe;
+    const sel = $('athlete'); sel.textContent = '';
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '— Choisir —'; sel.appendChild(o0);
+    info.athletes.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+    $('gate').classList.add('hidden');
+    if (!info.athletes.length) { $('loading').textContent = 'Votre gérant·e n’a pas encore ajouté les athlètes de l’équipe ' + info.equipe + '.'; $('loading').classList.remove('hidden'); return; }
+    const remembered = ls.get('athlete');
+    const nom = info.athletes.includes(preset) ? preset : (info.athletes.includes(remembered) ? remembered : '');
+    if (nom) lockAthlete(nom); else $('change').click();
+    $('f').classList.remove('hidden');
+    setNb(5);
+  }).withFailureHandler(e => { if (auto) ls.set('mdp', ''); showGate(e.message); }).ouvrirEquipe(pw);
+}
+
+$('gate').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const pw = $('mdp').value.trim();
+  if (!pw) return showGate('Entrez le mot de passe.');
+  ouvrir(pw, false);
+});
+$('logout').onclick = () => { ls.set('mdp', ''); ls.set('athlete', ''); mdp = ''; $('mdp').value = ''; showGate(''); $('mdp').focus(); };
+if (ls.get('mdp')) { $('gate').classList.add('hidden'); $('loading').classList.remove('hidden'); ouvrir(ls.get('mdp'), true); }
+else if (!gs()) showGate('Cette page doit être ouverte avec le lien de l’application Google (…/exec), pas comme fichier sur l’ordinateur.');
 
 $('f').addEventListener('submit', ev => {
   ev.preventDefault();
@@ -195,8 +240,8 @@ $('f').addEventListener('submit', ev => {
   if (d.tel.replace(/\D/g, '').length < 10) return fail({ message: 'Entrez un numéro de téléphone à 10 chiffres.' });
   if (!$('ok').checked) return fail({ message: 'Cochez la case de consentement de l’acheteur.' });
   $('go').disabled = true; $('go').textContent = 'Envoi…';
-  google.script.run.withSuccessHandler(r => {
-    try { localStorage.setItem('athlete', r.athlete); } catch (e) {}
+  gs().withSuccessHandler(r => {
+    ls.set('athlete', r.athlete);
     dernier = r;
     $('nums').textContent = r.nb === 1 ? 'n° ' + r.debut : 'n° ' + r.debut + ' à ' + r.fin;
     const dl = $('recap'); dl.textContent = '';
@@ -205,7 +250,7 @@ $('f').addEventListener('submit', ev => {
     $('f').classList.add('hidden'); $('done').classList.remove('hidden');
     $('go').disabled = false; $('go').textContent = 'Enregistrer la vente';
     window.scrollTo(0, 0);
-  }).withFailureHandler(fail).enregistrerVente(d);
+  }).withFailureHandler(fail).enregistrerVente(mdp, d);
 });
 
 $('again').onclick = () => {

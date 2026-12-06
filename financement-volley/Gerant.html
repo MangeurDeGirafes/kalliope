@@ -59,27 +59,38 @@ input:focus,select:focus,button:focus-visible{outline:3px solid var(--sun);outli
 .note{font-size:14px;color:var(--mute);margin-top:12px}
 @media(max-width:800px){.grid2{grid-template-columns:1fr}}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+.pick{display:flex;align-items:center;gap:8px;font-size:15px}
+.pick select{min-height:40px;padding:6px 10px;font-size:15px;border:0}
+.pwbox{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.pwbox input{flex:1 1 180px}
+.ok{color:var(--ok);font-weight:600;min-height:1.5em;margin-top:8px}
+.secret{font-family:ui-monospace,monospace;background:#eef4f6;padding:2px 8px;border-radius:6px;white-space:nowrap}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body data-url="<?= url ?>">
 <header>
   <div class="top">
-    <div><div class="sub" id="equipe">Club Volleyball de la Capitale</div><h1>Paniers de Pâques 2027 · Gérance</h1></div>
-    <div class="sub" id="maj"></div>
+    <div><div class="sub" id="sousTitre">Club Volleyball de la Capitale</div><h1>Paniers de Pâques 2027 · Gérance</h1></div>
+    <div>
+      <div class="pick hidden" id="pickWrap"><label for="pick">Équipe</label><select id="pick"></select></div>
+      <div class="sub" id="maj"></div>
+    </div>
   </div>
   <nav id="nav" class="hidden">
     <button data-v="resume" class="on">Résumé</button>
     <button data-v="ventes">Ventes</button>
-    <button data-v="tirage">Tirage</button>
-    <button data-v="equipe-v">Équipe et liens</button>
+    <button data-v="equipe-v">Mon équipe</button>
+    <button data-v="tirage" id="navTirage">Tirage</button>
+    <button data-v="club" id="navClub">Équipes du club</button>
+    <button id="out" type="button">Quitter</button>
   </nav>
 </header>
 
 <main>
   <form class="card login" id="login">
-    <h2>Accès gérant·e</h2>
-    <label for="code">Code gérant</label>
+    <h2>Accès gérance</h2>
+    <label for="code">Code gérant (ou code administrateur du club)</label>
     <input id="code" type="password" autocomplete="current-password" style="width:100%">
     <button class="btn">Entrer</button>
     <div class="err" id="loginErr"></div>
@@ -88,7 +99,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid var(--sun);outli
   <section id="resume" class="v hidden">
     <div class="kpis" id="kpis"></div>
     <div class="card">
-      <h2>Par athlète</h2>
+      <h2 id="resTitre">Par athlète</h2>
       <div class="scroll"><table class="stack" id="tabAth"></table></div>
       <p class="note">Le premier montant jusqu’à l’objectif (100 $ par défaut) va au club ; tout ce qui dépasse revient à l’athlète.</p>
     </div>
@@ -103,7 +114,41 @@ input:focus,select:focus,button:focus-visible{outline:3px solid var(--sun);outli
         <button class="btn alt" id="refresh" type="button">Actualiser</button>
       </div>
       <div class="scroll"><table class="stack" id="tabVentes"></table></div>
-      <p class="note">Touchez l’étiquette de paiement pour la passer de « À recevoir » à « Reçu ». Toutes les ventes sont aussi dans la <a id="sheetLink" href="#">feuille Google</a>.</p>
+      <p class="note">Touchez l’étiquette de paiement pour la passer de « À recevoir » à « Reçu ».<span id="sheetNote"> Toutes les ventes sont aussi dans la <a id="sheetLink" href="#">feuille Google</a>.</span></p>
+    </div>
+  </section>
+
+  <section id="equipe-v" class="v hidden">
+    <div id="needTeam" class="card hidden"><p class="muted" style="margin:0">Choisissez une équipe en haut de la page pour gérer ses athlètes et son mot de passe.</p></div>
+    <div id="teamTools">
+      <form class="card" id="pwForm" style="margin-bottom:18px">
+        <h2>Mot de passe des parents</h2>
+        <p class="muted" style="margin-top:0">Les parents l’entrent en ouvrant le formulaire : leurs ventes vont alors dans l’équipe <b id="pwTeam"></b>.
+          Actuel : <span class="secret" id="pwNow">aucun</span></p>
+        <div class="pwbox">
+          <input id="pwNew" placeholder="Nouveau mot de passe (4 caractères ou plus)" autocomplete="off">
+          <button class="btn">Enregistrer</button>
+        </div>
+        <div class="err" id="pwErr"></div><div class="ok" id="pwOk"></div>
+      </form>
+      <div class="grid2">
+        <div class="card">
+          <h2>Liens personnels à envoyer</h2>
+          <p class="muted" style="margin-top:0">Avec son lien, l’athlète est déjà choisi dans le formulaire (le mot de passe est quand même demandé).</p>
+          <div class="scroll"><table class="stack" id="tabLinks"></table></div>
+        </div>
+        <form class="card" id="addForm">
+          <h2>Ajouter un·e athlète</h2>
+          <label for="newNom">Nom</label>
+          <input id="newNom" style="width:100%" required>
+          <label for="newObj">Objectif ($)</label>
+          <input id="newObj" type="number" value="100" min="0" style="width:100%">
+          <button class="btn" style="margin-top:12px;width:100%">Ajouter</button>
+          <div class="err" id="addErr"></div>
+          <p class="note">Lien du formulaire (sans athlète choisi) :<br><span class="link" id="genLink"></span>
+            <button class="btn alt" type="button" id="copyGen" style="margin-top:8px">Copier le lien</button></p>
+        </form>
+      </div>
     </div>
   </section>
 
@@ -119,27 +164,26 @@ input:focus,select:focus,button:focus-visible{outline:3px solid var(--sun);outli
         <h2>Gagnant·es</h2>
         <div class="scroll"><table class="stack" id="tabWin"></table></div>
         <button class="icon" id="resetWin" type="button">Effacer la liste des gagnant·es</button>
-        <p class="note">Chaque billet vendu a une chance égale. Un billet déjà tiré ne peut pas sortir de nouveau.</p>
+        <p class="note">Le tirage se fait parmi tous les billets de l’équipe choisie en haut (« Toutes les équipes » pour le club entier). Chaque billet a une chance égale et un billet déjà tiré ne ressort pas.</p>
       </div>
     </div>
   </section>
 
-  <section id="equipe-v" class="v hidden">
+  <section id="club" class="v hidden">
     <div class="grid2">
       <div class="card">
-        <h2>Liens personnels à envoyer</h2>
-        <p class="muted" style="margin-top:0">Chaque athlète (ou parent) reçoit son lien : son nom est déjà choisi dans le formulaire.</p>
-        <div class="scroll"><table class="stack" id="tabLinks"></table></div>
+        <h2>Équipes du club</h2>
+        <div class="scroll"><table class="stack" id="tabEq"></table></div>
+        <p class="note">Donnez à chaque gérant·e son code gérant. Il ou elle choisit ensuite le mot de passe des parents dans « Mon équipe ».</p>
       </div>
-      <form class="card" id="addForm">
-        <h2>Ajouter un·e athlète</h2>
-        <label for="newNom">Nom</label>
-        <input id="newNom" style="width:100%" required>
-        <label for="newObj">Objectif ($)</label>
-        <input id="newObj" type="number" value="100" min="0" style="width:100%">
-        <button class="btn" style="margin-top:12px;width:100%">Ajouter</button>
-        <div class="err" id="addErr"></div>
-        <p class="note">Lien général (sans nom pré-choisi) :<br><span class="link" id="genLink"></span></p>
+      <form class="card" id="eqForm">
+        <h2>Ajouter une équipe</h2>
+        <label for="eqNom">Nom de l’équipe</label>
+        <input id="eqNom" style="width:100%" placeholder="ex. : U16 féminin" required>
+        <label for="eqCode">Code gérant</label>
+        <input id="eqCode" style="width:100%" placeholder="4 caractères ou plus" autocomplete="off" required>
+        <button class="btn" style="margin-top:12px;width:100%">Créer l’équipe</button>
+        <div class="err" id="eqErr"></div>
       </form>
     </div>
   </section>
@@ -151,93 +195,143 @@ const $ = id => document.getElementById(id);
 const BASE = document.body.dataset.url;
 const fmt = n => n.toLocaleString('fr-CA') + ' $';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const store = {
-  get(k) { try { return JSON.parse(sessionStorage.getItem(k) || localStorage.getItem(k)); } catch (e) { return null; } },
+const st = {
+  get(k, s) { try { return JSON.parse((s ? sessionStorage : localStorage).getItem(k)); } catch (e) { return null; } },
   set(k, v, s) { try { (s ? sessionStorage : localStorage).setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-let code = store.get('code') || '';
-let D = null;
-let gagnants = store.get('gagnants') || [];
+const gs = () => (typeof google !== 'undefined' && google.script && google.script.run) ? google.script.run : null;
+let code = st.get('code', true) || '';
+let choix = st.get('choix', true) || '';
+let D = null, timer = null;
+let gagnants = st.get('gagnants') || [];
+const isAdmin = () => D && D.role === 'admin';
 
-const api = (fn, ...args) => new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko)[fn](code, ...args));
+const api = (fn, ...args) => new Promise((ok, ko) => {
+  const run = gs();
+  if (!run) return ko(new Error('Ouvrez cette page avec le lien de l’application Google (…/exec?page=gerant).'));
+  run.withSuccessHandler(ok).withFailureHandler(ko)[fn](code, ...args);
+});
 
 function show(v) {
   document.querySelectorAll('.v').forEach(s => s.classList.toggle('hidden', s.id !== v));
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  document.querySelectorAll('nav button[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v));
 }
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+document.querySelectorAll('nav button[data-v]').forEach(b => b.onclick = () => show(b.dataset.v));
 
 async function load() {
-  D = await api('getTableau');
-  if (D.equipe) $('equipe').textContent = 'Club Volleyball de la Capitale · ' + D.equipe;
-  $('sheetLink').href = D.feuille;
+  D = await api('getTableau', choix);
+  choix = D.equipe;
+  $('sousTitre').textContent = isAdmin() ? 'Administration du club' : 'Équipe ' + D.equipe;
+  $('navTirage').classList.toggle('hidden', !isAdmin());
+  $('navClub').classList.toggle('hidden', !isAdmin());
+  $('pickWrap').classList.toggle('hidden', !isAdmin());
+  if (isAdmin()) {
+    $('pick').innerHTML = '<option value="">Toutes les équipes</option>' + D.equipes.map(q => `<option>${esc(q.nom)}</option>`).join('');
+    $('pick').value = choix;
+  }
+  $('sheetNote').classList.toggle('hidden', !D.feuille);
+  if (D.feuille) $('sheetLink').href = D.feuille;
   $('maj').textContent = 'Mis à jour à ' + new Date().toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' });
   render();
 }
+$('pick').addEventListener('change', () => { choix = $('pick').value; st.set('choix', choix, true); load().catch(err); });
 
 function stats() {
   const by = {};
-  D.athletes.forEach(a => by[a.nom] = { nom: a.nom, objectif: a.objectif, nb: 0, total: 0, recu: 0, ventes: 0 });
+  const key = (e, n) => e + '\u0001' + n;
+  D.athletes.forEach(a => by[key(a.equipe, a.nom)] = { equipe: a.equipe, nom: a.nom, objectif: a.objectif, nb: 0, total: 0, recu: 0 });
   D.ventes.forEach(v => {
-    const s = by[v.athlete] || (by[v.athlete] = { nom: v.athlete, objectif: 100, nb: 0, total: 0, recu: 0, ventes: 0 });
-    s.nb += v.nb; s.total += v.montant; s.ventes++; if (v.recu) s.recu += v.montant;
+    const s = by[key(v.equipe, v.athlete)] || (by[key(v.equipe, v.athlete)] = { equipe: v.equipe, nom: v.athlete, objectif: 100, nb: 0, total: 0, recu: 0 });
+    s.nb += v.nb; s.total += v.montant; if (v.recu) s.recu += v.montant;
   });
   return Object.values(by).map(s => ({ ...s, club: Math.min(s.total, s.objectif), ath: Math.max(0, s.total - s.objectif) }));
 }
 
 function render() {
-  const S = stats();
-  const tot = S.reduce((a, s) => a + s.total, 0), recu = S.reduce((a, s) => a + s.recu, 0);
-  const nb = S.reduce((a, s) => a + s.nb, 0), club = S.reduce((a, s) => a + s.club, 0), ath = S.reduce((a, s) => a + s.ath, 0);
-  const atteint = S.filter(s => s.total >= s.objectif).length;
+  const S = stats(), tous = !D.equipe;
+  const sum = k => S.reduce((a, s) => a + s[k], 0);
+  const tot = sum('total'), recu = sum('recu'), atteint = S.filter(s => s.total >= s.objectif).length;
   $('kpis').innerHTML = [
-    ['main', 'Total vendu', fmt(tot), nb + ' billets · ' + D.ventes.length + ' ventes'],
+    ['main', 'Total vendu', fmt(tot), sum('nb') + ' billets · ' + D.ventes.length + ' ventes'],
     ['', 'Argent reçu', fmt(recu), fmt(tot - recu) + ' à recevoir'],
-    ['', 'Part du club', fmt(club), atteint + ' / ' + S.length + ' athlètes ont atteint l’objectif'],
-    ['', 'Part des athlètes', fmt(ath), 'au-delà des objectifs']
+    ['', 'Part du club', fmt(sum('club')), atteint + ' / ' + S.length + ' athlètes ont atteint l’objectif'],
+    ['', 'Part des athlètes', fmt(sum('ath')), 'au-delà des objectifs']
   ].map(([c, l, v, s]) => `<div class="kpi ${c}"><span>${l}</span><b>${v}</b><small>${esc(s)}</small></div>`).join('');
 
-  $('tabAth').innerHTML = '<thead><tr><th>Athlète</th><th class="num">Billets</th><th class="num">Vendu</th><th>Objectif</th><th class="num">Part club</th><th class="num">Part athlète</th><th class="num">Reçu</th></tr></thead><tbody>' +
+  $('resTitre').textContent = tous ? 'Par athlète — toutes les équipes' : 'Par athlète — ' + D.equipe;
+  $('tabAth').innerHTML = '<thead><tr><th>Athlète</th>' + (tous ? '<th>Équipe</th>' : '') + '<th class="num">Billets</th><th class="num">Vendu</th><th>Objectif</th><th class="num">Part club</th><th class="num">Part athlète</th><th class="num">Reçu</th></tr></thead><tbody>' +
     S.sort((a, b) => b.total - a.total).map(s => {
       const p = s.objectif ? Math.min(100, Math.round(s.total / s.objectif * 100)) : 100;
-      return `<tr><td><b>${esc(s.nom)}</b></td><td class="num">${s.nb}</td><td class="num">${fmt(s.total)}</td>
+      return `<tr><td><b>${esc(s.nom)}</b></td>${tous ? `<td>${esc(s.equipe)}</td>` : ''}<td class="num">${s.nb}</td><td class="num">${fmt(s.total)}</td>
       <td><div class="bar"><i class="${p >= 100 ? 'full' : ''}" style="width:${p}%"></i></div><span class="pct">${p} % de ${fmt(s.objectif)}</span></td>
       <td class="num">${fmt(s.club)}</td><td class="num">${fmt(s.ath)}</td><td class="num">${fmt(s.recu)}</td></tr>`;
-    }).join('') + (S.length ? '' : '<tr><td colspan="7" class="muted">Ajoutez vos athlètes dans l’onglet « Équipe et liens ».</td></tr>') + '</tbody>';
+    }).join('') + (S.length ? '' : `<tr><td colspan="8" class="muted">${isAdmin() && !D.equipes.length ? 'Commencez par créer les équipes dans « Équipes du club ».' : 'Ajoutez les athlètes dans « Mon équipe ».'}</td></tr>`) + '</tbody>';
 
   const cur = $('fAth').value;
-  $('fAth').innerHTML = '<option value="">Tous les athlètes</option>' + S.map(s => `<option>${esc(s.nom)}</option>`).join('');
+  $('fAth').innerHTML = '<option value="">Tous les athlètes</option>' + [...new Set(S.map(s => s.nom))].sort().map(n => `<option>${esc(n)}</option>`).join('');
   $('fAth').value = cur;
-  renderVentes();
-  renderTirage();
-  renderLinks();
+  renderVentes(); renderEquipe(); renderTirage(); renderClub();
 }
 
 function renderVentes() {
+  const tous = !D.equipe;
   const q = $('q').value.trim().toLowerCase(), fa = $('fAth').value, fr = $('fRecu').value;
   const L = D.ventes.filter(v => (!fa || v.athlete === fa) && (!fr || (fr === 'oui') === v.recu) &&
-    (!q || [v.acheteur, v.tel, v.athlete, v.note, v.debut, v.fin].join(' ').toLowerCase().includes(q))).reverse();
-  $('tabVentes').innerHTML = '<thead><tr><th>Date</th><th>Athlète</th><th>Acheteur</th><th>Téléphone</th><th class="num">Billets</th><th>N°</th><th class="num">Montant</th><th>Mode</th><th>Paiement</th><th></th></tr></thead><tbody>' +
-    (L.length ? L.map(v => `<tr><td>${esc(v.date)}</td><td>${esc(v.athlete)}</td><td><b>${esc(v.acheteur)}</b>${v.note ? '<br><span class="pct">' + esc(v.note) + '</span>' : ''}</td>
+    (!q || [v.acheteur, v.tel, v.athlete, v.equipe, v.note, v.debut, v.fin].join(' ').toLowerCase().includes(q))).reverse();
+  $('tabVentes').innerHTML = '<thead><tr><th>Date</th>' + (tous ? '<th>Équipe</th>' : '') + '<th>Athlète</th><th>Acheteur</th><th>Téléphone</th><th class="num">Billets</th><th>N°</th><th class="num">Montant</th><th>Mode</th><th>Paiement</th><th></th></tr></thead><tbody>' +
+    (L.length ? L.map(v => `<tr><td>${esc(v.date)}</td>${tous ? `<td>${esc(v.equipe)}</td>` : ''}<td>${esc(v.athlete)}</td><td><b>${esc(v.acheteur)}</b>${v.note ? '<br><span class="pct">' + esc(v.note) + '</span>' : ''}</td>
       <td style="white-space:nowrap">${esc(v.tel)}</td><td class="num">${v.nb}</td><td style="white-space:nowrap">${v.debut === v.fin ? v.debut : v.debut + '–' + v.fin}</td>
       <td class="num">${fmt(v.montant)}</td><td>${esc(v.paiement)}</td>
       <td><button class="pill ${v.recu ? 'yes' : 'no'}" data-recu="${esc(v.id)}">${v.recu ? 'Reçu ✓' : 'À recevoir'}</button></td>
       <td><button class="icon" data-del="${esc(v.id)}">Supprimer</button></td></tr>`).join('')
-      : '<tr><td colspan="10" class="muted">Aucune vente pour l’instant.</td></tr>') + '</tbody>';
+      : '<tr><td colspan="11" class="muted">Aucune vente pour l’instant.</td></tr>') + '</tbody>';
 }
 ['q', 'fAth', 'fRecu'].forEach(id => $(id).addEventListener('input', renderVentes));
 $('refresh').onclick = () => load().catch(err);
 
-$('tabVentes').addEventListener('click', async e => {
+function confirm2(btn, label, then) {
+  if (btn.dataset.sure !== '1') { btn.dataset.sure = '1'; btn.textContent = 'Confirmer ?'; setTimeout(() => { btn.dataset.sure = ''; btn.textContent = label; }, 4000); return; }
+  btn.textContent = '…'; then();
+}
+$('tabVentes').addEventListener('click', e => {
   const r = e.target.closest('[data-recu]'), d = e.target.closest('[data-del]');
   if (r) {
     const v = D.ventes.find(x => x.id === r.dataset.recu); v.recu = !v.recu; render();
     api('marquerRecu', v.id, v.recu).catch(x => { v.recu = !v.recu; render(); err(x); });
-  } else if (d) {
-    if (d.dataset.sure !== '1') { d.dataset.sure = '1'; d.textContent = 'Confirmer ?'; setTimeout(() => { d.dataset.sure = ''; d.textContent = 'Supprimer'; }, 4000); return; }
-    d.textContent = '…';
-    api('supprimerVente', d.dataset.del).then(load).catch(err);
-  }
+  } else if (d) confirm2(d, 'Supprimer', () => api('supprimerVente', d.dataset.del).then(load).catch(err));
+});
+
+function renderEquipe() {
+  const has = !!D.equipe;
+  $('needTeam').classList.toggle('hidden', has);
+  $('teamTools').classList.toggle('hidden', !has);
+  $('genLink').textContent = BASE;
+  if (!has) return;
+  const q = D.equipes.find(x => x.nom === D.equipe) || {};
+  $('pwTeam').textContent = D.equipe;
+  $('pwNow').textContent = q.mdp || 'aucun — les parents ne peuvent pas encore entrer';
+  $('tabLinks').innerHTML = '<thead><tr><th>Athlète</th><th>Lien</th><th></th></tr></thead><tbody>' +
+    (D.athletes.length ? D.athletes.map(a => {
+      const u = BASE + '?athlete=' + encodeURIComponent(a.nom);
+      return `<tr><td><b>${esc(a.nom)}</b></td><td class="link">${esc(u)}</td><td style="white-space:nowrap"><button class="btn alt" data-copy="${esc(u)}" type="button">Copier</button> <button class="icon" data-rm="${esc(a.nom)}" type="button">Retirer</button></td></tr>`;
+    }).join('') : '<tr><td colspan="3" class="muted">Aucun·e athlète. Ajoutez-les avec le formulaire.</td></tr>') + '</tbody>';
+}
+function copier(btn, txt) { navigator.clipboard.writeText(txt).then(() => btn.textContent = 'Copié ✓', () => btn.textContent = 'Copie impossible'); }
+$('copyGen').onclick = e => copier(e.target, BASE);
+$('tabLinks').addEventListener('click', e => {
+  const c = e.target.closest('[data-copy]'), r = e.target.closest('[data-rm]');
+  if (c) copier(c, c.dataset.copy);
+  if (r) confirm2(r, 'Retirer', () => api('retirerAthlete', D.equipe, r.dataset.rm).then(load).catch(err));
+});
+$('addForm').addEventListener('submit', e => {
+  e.preventDefault(); $('addErr').textContent = '';
+  api('ajouterAthlete', D.equipe, $('newNom').value, $('newObj').value).then(() => { $('newNom').value = ''; $('newNom').focus(); return load(); })
+    .catch(x => $('addErr').textContent = x.message);
+});
+$('pwForm').addEventListener('submit', e => {
+  e.preventDefault(); $('pwErr').textContent = ''; $('pwOk').textContent = '';
+  api('definirMotDePasse', D.equipe, $('pwNew').value).then(() => { $('pwNew').value = ''; $('pwOk').textContent = 'Mot de passe enregistré. Donnez-le aux parents de l’équipe.'; return load(); })
+    .catch(x => $('pwErr').textContent = x.message);
 });
 
 function billets() {
@@ -248,11 +342,11 @@ function billets() {
 }
 function renderTirage() {
   const b = billets();
-  $('drawInfo').textContent = b.length + ' billet' + (b.length > 1 ? 's' : '') + ' dans le tirage';
+  $('drawInfo').textContent = b.length + ' billet' + (b.length > 1 ? 's' : '') + ' dans le tirage' + (D.equipe ? ' (' + D.equipe + ')' : ' (toutes les équipes)');
   $('drawBtn').disabled = !b.length;
-  $('tabWin').innerHTML = '<thead><tr><th>Panier</th><th>Billet</th><th>Gagnant·e</th><th>Téléphone</th><th>Athlète</th></tr></thead><tbody>' +
-    (gagnants.length ? gagnants.map((g, i) => `<tr><td>${i + 1}</td><td>${g.n}</td><td><b>${esc(g.acheteur)}</b></td><td style="white-space:nowrap">${esc(g.tel)}</td><td>${esc(g.athlete)}</td></tr>`).join('')
-      : '<tr><td colspan="5" class="muted">Aucun billet tiré.</td></tr>') + '</tbody>';
+  $('tabWin').innerHTML = '<thead><tr><th>Panier</th><th>Billet</th><th>Gagnant·e</th><th>Téléphone</th><th>Équipe</th><th>Athlète</th></tr></thead><tbody>' +
+    (gagnants.length ? gagnants.map((g, i) => `<tr><td>${i + 1}</td><td>${g.n}</td><td><b>${esc(g.acheteur)}</b></td><td style="white-space:nowrap">${esc(g.tel)}</td><td>${esc(g.equipe || '')}</td><td>${esc(g.athlete)}</td></tr>`).join('')
+      : '<tr><td colspan="6" class="muted">Aucun billet tiré.</td></tr>') + '</tbody>';
 }
 $('drawBtn').onclick = () => {
   const b = billets(); if (!b.length) return;
@@ -261,55 +355,55 @@ $('drawBtn').onclick = () => {
   $('drawBtn').disabled = true; $('winner').textContent = '';
   const fin = () => {
     $('drawNum').textContent = pick.n;
-    $('winner').innerHTML = `<b>${esc(pick.v.acheteur)}</b>${esc(pick.v.tel)} · vendu par ${esc(pick.v.athlete)}`;
-    gagnants.push({ n: pick.n, acheteur: pick.v.acheteur, tel: pick.v.tel, athlete: pick.v.athlete });
-    store.set('gagnants', gagnants); renderTirage();
+    $('winner').innerHTML = `<b>${esc(pick.v.acheteur)}</b>${esc(pick.v.tel)} · ${esc(pick.v.equipe)} · vendu par ${esc(pick.v.athlete)}`;
+    gagnants.push({ n: pick.n, acheteur: pick.v.acheteur, tel: pick.v.tel, equipe: pick.v.equipe, athlete: pick.v.athlete });
+    st.set('gagnants', gagnants); renderTirage();
   };
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return fin();
   let k = 0; const t = setInterval(() => { $('drawNum').textContent = b[Math.floor(Math.random() * b.length)].n; if (++k > 24) { clearInterval(t); fin(); } }, 70);
 };
 $('resetWin').onclick = e => {
-  if (e.target.dataset.sure !== '1') { e.target.dataset.sure = '1'; e.target.textContent = 'Cliquer de nouveau pour confirmer'; return; }
-  e.target.dataset.sure = ''; e.target.textContent = 'Effacer la liste des gagnant·es';
-  gagnants = []; store.set('gagnants', gagnants); $('drawNum').textContent = '—'; $('winner').textContent = ''; renderTirage();
+  const btn = e.target;
+  if (btn.dataset.sure !== '1') { btn.dataset.sure = '1'; btn.textContent = 'Cliquer de nouveau pour confirmer'; return; }
+  btn.dataset.sure = ''; btn.textContent = 'Effacer la liste des gagnant·es';
+  gagnants = []; st.set('gagnants', gagnants); $('drawNum').textContent = '—'; $('winner').textContent = ''; renderTirage();
 };
 
-function renderLinks() {
-  $('genLink').textContent = BASE;
-  $('tabLinks').innerHTML = '<thead><tr><th>Athlète</th><th>Lien</th><th></th></tr></thead><tbody>' +
-    (D.athletes.length ? D.athletes.map(a => {
-      const u = BASE + '?athlete=' + encodeURIComponent(a.nom);
-      return `<tr><td><b>${esc(a.nom)}</b></td><td class="link">${esc(u)}</td><td style="white-space:nowrap"><button class="btn alt" data-copy="${esc(u)}" type="button">Copier</button> <button class="icon" data-rm="${esc(a.nom)}" type="button">Retirer</button></td></tr>`;
-    }).join('') : '<tr><td colspan="3" class="muted">Aucun·e athlète. Ajoutez-les avec le formulaire.</td></tr>') + '</tbody>';
+function renderClub() {
+  if (!isAdmin()) return;
+  $('tabEq').innerHTML = '<thead><tr><th>Équipe</th><th>Code gérant</th><th>Mot de passe parents</th><th class="num">Vendu</th></tr></thead><tbody>' +
+    (D.equipes.length ? D.equipes.map(q => `<tr><td><b>${esc(q.nom)}</b></td><td><span class="secret">${esc(q.code)}</span></td><td>${q.mdp ? `<span class="secret">${esc(q.mdp)}</span>` : '<span class="muted">pas encore choisi</span>'}</td><td class="num">${D.equipe && D.equipe !== q.nom ? '—' : fmt(D.ventes.filter(v => v.equipe === q.nom).reduce((a, v) => a + v.montant, 0))}</td></tr>`).join('')
+      : '<tr><td colspan="4" class="muted">Aucune équipe pour l’instant.</td></tr>') + '</tbody>';
 }
-$('tabLinks').addEventListener('click', e => {
-  const c = e.target.closest('[data-copy]'), r = e.target.closest('[data-rm]');
-  if (c) navigator.clipboard.writeText(c.dataset.copy).then(() => c.textContent = 'Copié ✓', () => c.textContent = 'Copie impossible');
-  if (r) {
-    if (r.dataset.sure !== '1') { r.dataset.sure = '1'; r.textContent = 'Confirmer ?'; return; }
-    api('retirerAthlete', r.dataset.rm).then(load).catch(err);
-  }
-});
-$('addForm').addEventListener('submit', e => {
-  e.preventDefault(); $('addErr').textContent = '';
-  api('ajouterAthlete', $('newNom').value, Number($('newObj').value)).then(() => { $('newNom').value = ''; $('newNom').focus(); return load(); })
-    .catch(x => $('addErr').textContent = x.message);
+$('eqForm').addEventListener('submit', e => {
+  e.preventDefault(); $('eqErr').textContent = '';
+  api('ajouterEquipe', $('eqNom').value, $('eqCode').value).then(() => { $('eqNom').value = ''; $('eqCode').value = ''; return load(); })
+    .catch(x => $('eqErr').textContent = x.message);
 });
 
-function err(x) { alertBox(x.message || String(x)); }
-function alertBox(m) { $('maj').textContent = '⚠ ' + m; }
+function err(x) { $('maj').textContent = '⚠ ' + (x.message || x); }
 
 async function enter() {
   $('loginErr').textContent = '';
   try {
     await load();
-    store.set('code', code, true);
-    $('login').classList.add('hidden'); $('nav').classList.remove('hidden'); show('resume');
-    setInterval(() => load().catch(() => {}), 60000);
-  } catch (x) { $('loginErr').textContent = x.message; }
+    st.set('code', code, true);
+    $('login').classList.add('hidden'); $('nav').classList.remove('hidden');
+    show(isAdmin() && !D.equipes.length ? 'club' : 'resume');
+    clearInterval(timer); timer = setInterval(() => load().catch(() => {}), 60000);
+  } catch (x) { code = ''; $('loginErr').textContent = x.message; }
 }
-$('login').addEventListener('submit', e => { e.preventDefault(); code = $('code').value.trim(); enter(); });
-if (code) enter();
+$('login').addEventListener('submit', e => { e.preventDefault(); code = $('code').value.trim(); choix = ''; enter(); });
+$('out').onclick = () => {
+  clearInterval(timer); code = ''; choix = ''; D = null;
+  try { sessionStorage.clear(); } catch (e) {}
+  document.querySelectorAll('.v').forEach(s => s.classList.add('hidden'));
+  $('nav').classList.add('hidden'); $('pickWrap').classList.add('hidden'); $('maj').textContent = '';
+  $('sousTitre').textContent = 'Club Volleyball de la Capitale';
+  $('code').value = ''; $('login').classList.remove('hidden');
+};
+if (!gs()) $('loginErr').textContent = 'Ouvrez cette page avec le lien de l’application Google (…/exec?page=gerant), pas comme fichier.';
+else if (code) enter();
 }
 </script>
 </body>
