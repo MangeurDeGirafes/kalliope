@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Billets – Paniers de Pâques</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: simple, rassurant, pour parents pressés
+   IDEA: un carnet de billets de tirage qui se remplit tout seul
+   PICTURE: le formulaire puis la liste, c'est l'outil lui-même
+   COLOUR and TYPE: sarcelle du club, jaune pâques en accent; Barlow Condensed + Barlow
+   LAYOUT: une colonne calme, liste dessous, bouton Copier bien visible */
+:root{color-scheme:light dark;--teal:#3e6475;--bg:light-dark(#f4f6f5,#111a1e);--card:light-dark(#fff,#1a262c);--ink:light-dark(#16252c,#e6eef1);--mute:light-dark(#5b6f78,#9fb3bb);--line:light-dark(#d6dee1,#2f3f46);--soft:light-dark(#fff8e1,#2a2716);--ok:light-dark(#2f7d4f,#6fcf97);--err:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--teal);color:#fff;padding:26px max(5vw,18px) 60px}
+h1{font:700 clamp(32px,7vw,46px)/1.05 "Barlow Condensed",sans-serif;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;opacity:.9;max-width:34em}
+main{max-width:640px;margin:-38px auto 40px;padding:0 14px}
+.card{background:var(--card);border-radius:16px;box-shadow:0 8px 30px rgba(22,37,44,.12);padding:22px clamp(16px,4vw,28px);margin-bottom:18px}
+h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:48px}
+input:focus,button:focus-visible{outline:3px solid #f5c84b;outline-offset:1px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:12px}
+.qty{display:grid;grid-template-columns:44px 1fr 44px;gap:6px}
+.qty button{border:1.5px solid var(--line);background:var(--card);color:var(--teal);border-radius:10px;font-size:22px;cursor:pointer}
+.qty input{text-align:center;font-weight:600;padding:12px 4px}
+.price{color:var(--mute);font-size:14px;margin-top:6px}
+.go{margin-top:18px;width:100%;min-height:54px;border:0;border-radius:12px;background:var(--teal);color:#fff;font:700 21px "Barlow Condensed",sans-serif;cursor:pointer}
+.msg{min-height:1.5em;margin-top:8px;font-weight:600;color:var(--err)}
+.msg.ok{color:var(--ok)}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tot{background:var(--soft);border-radius:10px;padding:8px 14px;font-weight:600;white-space:nowrap}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+th{text-align:left;color:var(--mute);font-size:13px;font-weight:600;padding:6px 8px;border-bottom:1.5px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.num{text-align:right;white-space:nowrap}
+.tel{white-space:nowrap}
+.del{background:none;border:0;color:var(--err);cursor:pointer;font:inherit;font-size:14px;text-decoration:underline;min-height:36px}
+.empty{color:var(--mute);text-align:center;padding:22px 0}
+.copy{width:100%;min-height:54px;border-radius:12px;border:0;background:#f5c84b;color:#16252c;font:700 21px "Barlow Condensed",sans-serif;cursor:pointer;margin-top:16px}
+.copy:disabled{opacity:.5;cursor:default}
+.small{color:var(--mute);font-size:14px;margin:10px 0 0}
+.clear{background:none;border:0;color:var(--mute);text-decoration:underline;cursor:pointer;font:inherit;font-size:14px;margin-top:8px;min-height:36px}
+@media(max-width:480px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Billets des paniers de Pâques</h1>
+  <p>Inscrivez chaque acheteur. La liste se garde sur cet appareil. À la fin, touchez « Copier pour Excel » et collez dans le fichier de l’équipe.</p>
+</header>
+<main>
+  <form class="card" id="f" novalidate>
+    <h2>Nouvelle vente</h2>
+    <label for="nom">Nom de l’acheteur</label>
+    <input id="nom" autocomplete="off" placeholder="Prénom et nom">
+    <div class="row">
+      <div>
+        <label for="tel">Téléphone</label>
+        <input id="tel" type="tel" inputmode="tel" autocomplete="off" placeholder="418 555-1234">
+      </div>
+      <div>
+        <label for="nb">Billets</label>
+        <div class="qty"><button type="button" id="m" aria-label="Moins">−</button><input id="nb" type="number" inputmode="numeric" min="1" value="1"><button type="button" id="p" aria-label="Plus">+</button></div>
+      </div>
+    </div>
+    <div class="price" id="price"></div>
+    <button class="go">Ajouter à la liste</button>
+    <div class="msg" id="msg" role="status"></div>
+  </form>
+
+  <section class="card">
+    <div class="head"><h2>Liste</h2><span class="tot" id="tot"></span></div>
+    <div id="list"></div>
+    <button class="copy" id="copy" type="button">Copier pour Excel</button>
+    <p class="small">Dans Excel, cliquez sur une cellule vide puis Coller : nom, téléphone, billets et montant vont chacun dans leur colonne.</p>
+    <button class="clear" id="clear" type="button">Vider la liste</button>
+  </section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const prix = n => Math.floor(n / 5) * 20 + (n % 5) * 5;
+const fmt = n => n.toLocaleString('fr-CA') + ' $';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const KEY = 'billets-paques-2027';
+let L = [];
+let ok = true;
+try { L = JSON.parse(localStorage.getItem(KEY) || '[]'); if (!Array.isArray(L)) L = []; } catch (e) { ok = false; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) { ok = false; } };
+
+function tel(s) {
+  const d = s.replace(/\D/g, '');
+  return d.length === 10 ? d.slice(0, 3) + ' ' + d.slice(3, 6) + '-' + d.slice(6) : s.trim();
+}
+function setNb(n) {
+  n = Math.max(1, Math.min(200, Math.floor(Number(n) || 1)));
+  $('nb').value = n;
+  $('price').textContent = n + (n > 1 ? ' billets = ' : ' billet = ') + fmt(prix(n)) + '  (1 billet 5 $ · 5 billets 20 $)';
+}
+$('m').onclick = () => setNb(+$('nb').value - 1);
+$('p').onclick = () => setNb(+$('nb').value + 1);
+$('nb').addEventListener('input', () => { if ($('nb').value) setNb($('nb').value); });
+
+function render() {
+  const nb = L.reduce((a, x) => a + x.nb, 0), tot = L.reduce((a, x) => a + prix(x.nb), 0);
+  $('tot').textContent = L.length + (L.length > 1 ? ' ventes · ' : ' vente · ') + nb + ' billets · ' + fmt(tot);
+  $('copy').disabled = !L.length;
+  $('list').innerHTML = L.length
+    ? '<table><thead><tr><th>Nom</th><th>Téléphone</th><th class="num">Billets</th><th class="num">Montant</th><th></th></tr></thead><tbody>' +
+      L.map((x, i) => `<tr><td><b>${esc(x.nom)}</b></td><td class="tel">${esc(x.tel)}</td><td class="num">${x.nb}</td><td class="num">${fmt(prix(x.nb))}</td><td><button class="del" data-i="${i}" type="button">Retirer</button></td></tr>`).join('') +
+      '</tbody></table>'
+    : '<p class="empty">Aucun nom pour l’instant.' + (ok ? '' : '<br>Attention : cet appareil ne peut pas garder la liste, copiez-la avant de fermer.') + '</p>';
+}
+
+$('f').addEventListener('submit', e => {
+  e.preventDefault();
+  const nom = $('nom').value.trim(), t = $('tel').value;
+  const m = $('msg'); m.className = 'msg';
+  if (nom.length < 2) { m.textContent = 'Entrez le nom.'; return $('nom').focus(); }
+  if (t.replace(/\D/g, '').length < 10) { m.textContent = 'Entrez un téléphone à 10 chiffres.'; return $('tel').focus(); }
+  L.push({ nom, tel: tel(t), nb: +$('nb').value });
+  save(); render();
+  $('nom').value = ''; $('tel').value = ''; setNb(1);
+  m.className = 'msg ok'; m.textContent = nom + ' ajouté·e.';
+  $('nom').focus();
+});
+
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('.del'); if (!b) return;
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Confirmer ?'; return; }
+  L.splice(+b.dataset.i, 1); save(); render();
+});
+
+$('copy').onclick = () => {
+  const txt = ['Nom\tTéléphone\tNombre de billets\tMontant ($)']
+    .concat(L.map(x => [x.nom, x.tel, x.nb, prix(x.nb)].join('\t'))).join('\n');
+  navigator.clipboard.writeText(txt).then(
+    () => { $('copy').textContent = 'Copié ✓ — collez dans Excel'; setTimeout(() => $('copy').textContent = 'Copier pour Excel', 3000); },
+    () => { $('copy').textContent = 'Copie impossible : sélectionnez le tableau à la main'; });
+};
+
+$('clear').onclick = e => {
+  const b = e.target;
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Toucher encore pour tout effacer'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Vider la liste'; }, 4000); return; }
+  b.dataset.sure = ''; b.textContent = 'Vider la liste';
+  L = []; save(); render();
+};
+
+setNb(1); render();
+}
+</script>
+</body>
+</html>
