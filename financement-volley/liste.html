@@ -69,6 +69,18 @@ td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .link{font-size:14px;color:var(--mute);overflow-wrap:anywhere}
 .clear{background:none;border:0;color:var(--mute);text-decoration:underline;cursor:pointer;font:inherit;font-size:14px;margin-top:8px;min-height:36px}
 .hidden{display:none!important}
+.tabs{display:flex;gap:6px;background:var(--card);border-radius:14px;padding:6px;box-shadow:0 4px 18px rgba(22,37,44,.08);margin-bottom:18px;width:max-content;max-width:100%}
+.tabs button{border:0;background:none;color:var(--mute);font:600 17px Barlow,sans-serif;padding:10px 22px;border-radius:10px;cursor:pointer;min-height:44px}
+.tabs button.on{background:var(--teal);color:#fff}
+.draw{text-align:center;padding:32px 18px}
+.big{font:700 clamp(72px,18vw,132px)/1 "Barlow Condensed",sans-serif;color:var(--teal);font-variant-numeric:tabular-nums;margin:8px 0 6px}
+.winner{min-height:4.2em;font-size:18px;margin-bottom:16px}
+.winner b{display:block;font:700 clamp(28px,5vw,38px)/1.1 "Barlow Condensed",sans-serif}
+.drawBtn{min-height:60px;padding:0 40px;border:0;border-radius:14px;background:var(--sun);color:#16252c;font:700 24px "Barlow Condensed",sans-serif;cursor:pointer}
+.drawBtn:disabled{opacity:.5;cursor:default}
+.chk{display:flex;gap:10px;align-items:center;justify-content:center;font-weight:500;color:var(--mute);margin:14px 0 0}
+.chk input{width:20px;height:20px;min-height:20px;accent-color:var(--teal)}
+@media(prefers-reduced-motion:no-preference){.pop{animation:pop .5s ease-out}@keyframes pop{from{transform:scale(.8);opacity:0}}}
 @media(max-width:760px){.grid2{grid-template-columns:1fr}}
 @media(max-width:480px){.row{grid-template-columns:1fr}}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
@@ -118,6 +130,11 @@ td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 
   <!-- ===== Page éditeur : tout gérer ===== -->
   <div id="editeur" class="hidden">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="ventes" class="on">Ventes</button>
+      <button type="button" role="tab" data-tab="tirage">Tirage</button>
+    </div>
+    <div id="tab-ventes">
     <div class="kpis" id="kpis"></div>
 
     <div class="grid2">
@@ -149,6 +166,25 @@ td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
       <p class="small">Dans Excel, cliquez sur une cellule vide puis Coller : chaque information va dans sa colonne. Touchez « À recevoir » pour indiquer que l’argent est reçu.</p>
       <p class="small">La liste est gardée sur cet appareil : utilisez toujours le même. Aux acheteurs, donnez le lien de la page sans <b>#editeur</b> à la fin.</p>
       <button class="clear" id="clear" type="button">Vider toute la liste</button>
+    </div>
+    </div>
+
+    <div id="tab-tirage" class="hidden">
+      <div class="grid2">
+        <div class="card draw">
+          <div class="small" id="drawInfo" style="margin:0"></div>
+          <div class="big" id="drawNum">?</div>
+          <div class="winner" id="winner" aria-live="polite"></div>
+          <button class="drawBtn" id="drawBtn" type="button">Piger un billet</button>
+          <label class="chk"><input type="checkbox" id="onlyPaid" checked> Seulement les billets payés</label>
+        </div>
+        <div class="card">
+          <h2>Gagnant·es</h2>
+          <div class="scroll" id="winList"></div>
+          <p class="small">Chaque billet vendu a une chance égale : 5 billets = 5 chances. Un billet déjà pigé ne peut pas ressortir.</p>
+          <button class="clear" id="resetWin" type="button">Effacer les gagnant·es</button>
+        </div>
+      </div>
     </div>
   </div>
 </main>
@@ -297,7 +333,59 @@ $('clear').onclick = e => {
   L = []; save(); renderEd();
 };
 
-setNb(5); route();
+/* ---------- Tirage ---------- */
+const WKEY = 'billets-paques-2027-gagnants';
+let W = store.get(WKEY, []);
+if (!Array.isArray(W)) W = [];
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
+  $('tab-ventes').classList.toggle('hidden', b.dataset.tab !== 'ventes');
+  $('tab-tirage').classList.toggle('hidden', b.dataset.tab !== 'tirage');
+  renderEd(); renderTirage();
+});
+// Billets numérotés dans l'ordre des ventes : la vente 1 a les billets 1 à n, etc.
+function billets() {
+  const t = []; let n = 0;
+  L.forEach(x => { for (let k = 0; k < x.nb; k++) { n++; t.push({ no: n, key: x.id + ':' + k, x }); } });
+  return t;
+}
+function enJeu() {
+  const pris = new Set(W.map(w => w.key));
+  return billets().filter(b => !pris.has(b.key) && (!$('onlyPaid').checked || b.x.paye));
+}
+function renderTirage() {
+  const b = enJeu();
+  $('drawInfo').textContent = b.length + (b.length > 1 ? ' billets dans le tirage' : ' billet dans le tirage');
+  $('drawBtn').disabled = !b.length;
+  if (!b.length && !W.length) $('winner').textContent = L.length ? 'Aucun billet payé pour l’instant. Décochez la case ou marquez des ventes « Reçu ».' : 'Aucune vente pour l’instant.';
+  $('winList').innerHTML = W.length
+    ? '<table class="stack"><thead><tr><th>Prix</th><th class="num">Billet</th><th>Gagnant·e</th><th>Téléphone</th><th>Athlète</th></tr></thead><tbody>' +
+      W.map((w, i) => `<tr><td>Panier ${i + 1}</td><td class="num">n° ${w.no}</td><td><b>${esc(w.nom)}</b></td><td class="nw">${esc(w.tel)}</td><td>${esc(w.ath || '')}</td></tr>`).join('') + '</tbody></table>'
+    : '<p class="empty">Aucun billet pigé.</p>';
+}
+$('onlyPaid').addEventListener('change', renderTirage);
+$('drawBtn').onclick = () => {
+  const b = enJeu(); if (!b.length) return;
+  const r = new Uint32Array(1); crypto.getRandomValues(r);
+  const pick = b[r[0] % b.length];
+  $('drawBtn').disabled = true; $('winner').textContent = '';
+  const fin = () => {
+    const n = $('drawNum'); n.textContent = pick.no; n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop');
+    $('winner').innerHTML = `<b>${esc(pick.x.nom)}</b>${esc(pick.x.tel)}${pick.x.ath ? ' · athlète : ' + esc(pick.x.ath) : ''}`;
+    W.push({ key: pick.key, no: pick.no, nom: pick.x.nom, tel: pick.x.tel, ath: pick.x.ath || '' });
+    store.set(WKEY, W); renderTirage();
+  };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return fin();
+  let k = 0; const t = setInterval(() => { $('drawNum').textContent = b[Math.floor(Math.random() * b.length)].no; if (++k > 25) { clearInterval(t); fin(); } }, 80);
+};
+$('resetWin').onclick = e => {
+  const btn = e.target;
+  if (btn.dataset.sure !== '1') { btn.dataset.sure = '1'; btn.textContent = 'Toucher encore pour effacer'; setTimeout(() => { btn.dataset.sure = ''; btn.textContent = 'Effacer les gagnant·es'; }, 4000); return; }
+  btn.dataset.sure = ''; btn.textContent = 'Effacer les gagnant·es';
+  W = []; store.set(WKEY, W); $('drawNum').textContent = '?'; $('winner').textContent = ''; renderTirage();
+};
+
+setNb(5); route(); renderTirage();
 }
 </script>
 </body>
